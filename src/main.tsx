@@ -1,3 +1,4 @@
+import { syncSystemTheme } from "@shcallaway/gui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -6,12 +7,7 @@ import { App } from "./App";
 import { registerServiceWorker } from "./lib/push";
 import "./index.css";
 
-// shadcn dark mode: follow the system by toggling the `dark` class on <html>.
-const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-const applyScheme = () =>
-  document.documentElement.classList.toggle("dark", scheme.matches);
-applyScheme();
-scheme.addEventListener("change", applyScheme);
+syncSystemTheme();
 
 registerServiceWorker();
 

@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, TextLink } from "@shcallaway/gui";
 import { usePasskeys } from "../lib/passkeys";
 
 /**
@@ -16,16 +15,13 @@ export function usePasskeyGate(required: boolean) {
 
 export function PasskeyNotice() {
   return (
-    <Alert>
-      <TriangleAlertIcon />
+    <Alert tone="warning">
       <AlertDescription>
-        <p>
-          This needs a passkey.{" "}
-          <Link to="/passkeys" className="underline underline-offset-4">
-            Add one first
-          </Link>
-          .
-        </p>
+        This needs a passkey.{" "}
+        <TextLink asChild>
+          <Link to="/passkeys">Add one first</Link>
+        </TextLink>
+        .
       </AlertDescription>
     </Alert>
   );

@@ -1,45 +1,29 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ActionBar,
+  ActionMessage,
+  Badge,
+  Button,
+  Code,
+  ConfirmDialog,
+  DataList,
+  DataListItem,
+  EmptyState,
+  Field,
+  FormPage,
+  isUserCancel,
+  ListPage,
+  ListRow,
+  ListRowContent,
+  ListRowDescription,
+  ListRowTitle,
+  Page,
+  Textarea,
+  Input,
+} from "@shcallaway/gui";
 import { useEffect, useState } from "react";
 import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
-import {
-  EmptyCard,
-  ErrorText,
-  LoadingButton,
-  PageHeader,
-  PageStatus,
-} from "@/components/page";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
-import { Textarea } from "@/components/ui/textarea";
 import type { ApprovalPolicy, PolicyList } from "../gen/api";
-import { isUserCancel } from "../lib/action";
 import { api, errorMessage } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";
@@ -92,7 +76,7 @@ function PolicyFormat() {
       <p className="font-medium text-foreground">Policy format</p>
       {FORMAT.map(([k, v]) => (
         <p key={k}>
-          <code className="font-mono text-foreground">{k}</code> {v}
+          <Code>{k}</Code> {v}
         </p>
       ))}
     </div>
@@ -147,89 +131,66 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{slug === null ? "New policy" : slug}</CardTitle>
-        <CardDescription>
-          Calls to a server are gated by its policy.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {slug === null && (
-          <Field className="sm:max-w-xs">
-            <FieldLabel htmlFor="policy-slug">Server slug</FieldLabel>
-            <Input
-              id="policy-slug"
-              value={name}
-              maxLength={64}
-              placeholder="obsidian"
-              autoCapitalize="none"
-              spellCheck={false}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-        )}
-        <PolicyFormat />
-        <Field>
-          <FieldLabel htmlFor="policy-json">Policy JSON</FieldLabel>
-          <Textarea
-            id="policy-json"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+    <FormPage
+      title={slug === null ? "New policy" : slug}
+      description="Calls to a server are gated by its policy."
+    >
+      {slug === null && (
+        <Field label="Server slug">
+          <Input
+            value={name}
+            maxLength={64}
+            placeholder="obsidian"
+            autoCapitalize="none"
             spellCheck={false}
-            rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
-            className="font-mono text-xs"
-            aria-describedby="policy-format"
+            onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <ErrorText>{error}</ErrorText>
-      </CardContent>
-      <CardFooter className="flex flex-wrap items-center gap-2">
-        <LoadingButton
-          onClick={save}
-          loading={saving && !removing}
-          disabled={slug !== null && text === original}
-        >
-          {slug === null ? "Add policy" : "Save"}
-        </LoadingButton>
+      )}
+      <PolicyFormat />
+      <Field label="Policy JSON">
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          spellCheck={false}
+          rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
+          className="font-mono text-xs"
+          aria-describedby="policy-format"
+        />
+      </Field>
+      <ActionMessage tone="error">{error}</ActionMessage>
+      <ActionBar>
         <Button asChild variant="ghost">
           <Link to="/policies">Cancel</Link>
         </Button>
         {slug !== null && (
           <Button
             variant="destructive"
-            className="ml-auto"
             disabled={saving}
             onClick={() => setRemoving(true)}
           >
             Remove policy
           </Button>
         )}
-      </CardFooter>
-      <AlertDialog open={removing} onOpenChange={setRemoving}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove the {slug} policy?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Calls to this server stop being gated. You'll confirm with a
-              passkey first.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={saving && removing}
-              onClick={(e) => {
-                e.preventDefault();
-                void submit(null);
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Card>
+        <Button
+          onClick={save}
+          loading={saving && !removing}
+          disabled={slug !== null && text === original}
+        >
+          {slug === null ? "Add policy" : "Save"}
+        </Button>
+      </ActionBar>
+      <ConfirmDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        title={`Remove the ${slug} policy?`}
+        description="Calls to this server stop being gated. You'll confirm with a passkey first."
+        confirmLabel="Remove"
+        destructive
+        loading={saving && removing}
+        onConfirm={() => void submit(null)}
+      />
+    </FormPage>
   );
 }
 
@@ -242,74 +203,59 @@ export function Policies() {
   });
   if (q.isPending || q.isError)
     return (
-      <>
-        <PageHeader title="Policies" />
-        <PageStatus
-          loading={q.isPending}
-          error="Policies couldn’t be loaded."
-          onRetry={() => void q.refetch()}
-        />
-      </>
+      <Page
+        title="Policies"
+        status={q.isPending ? "loading" : "error"}
+        error="Policies couldn’t be loaded."
+        onRetry={() => void q.refetch()}
+      />
     );
   const policies = [...q.data.policies].sort((a, b) =>
     a.slug.localeCompare(b.slug),
   );
   const current = slug ? policies.find((p) => p.slug === slug) : undefined;
 
-  if (isNew)
-    return (
-      <>
-        <PageHeader title="New policy" />
-        <Editor slug={null} initial={TEMPLATE} />
-      </>
-    );
+  if (isNew) return <Editor slug={null} initial={TEMPLATE} />;
 
   if (slug)
-    return (
-      <>
-        <PageHeader title={slug} />
-        {current ? (
-          <Editor
-            slug={slug}
-            initial={JSON.stringify(current.policy, null, 2)}
-          />
-        ) : (
-          <EmptyCard title={`No policy for ${slug}.`} />
-        )}
-      </>
+    return current ? (
+      <Editor slug={slug} initial={JSON.stringify(current.policy, null, 2)} />
+    ) : (
+      <Page title={slug}>
+        <EmptyState title={`No policy for ${slug}.`} />
+      </Page>
     );
 
   return (
-    <>
-      <PageHeader
-        title="Policies"
-        actions={
-          <Button asChild>
-            <Link to="/policies/new">New policy</Link>
-          </Button>
-        }
-      />
-      {policies.length === 0 ? (
-        <EmptyCard title="No policies" />
-      ) : (
-        <ItemGroup className="gap-2">
-          {policies.map(({ slug: s, policy }) => (
-            <Item key={s} variant="outline" asChild>
+    <ListPage
+      title="Policies"
+      actions={
+        <Button asChild>
+          <Link to="/policies/new">New policy</Link>
+        </Button>
+      }
+      status={policies.length === 0 ? "empty" : "ready"}
+      emptyState={<EmptyState title="No policies" />}
+    >
+      <DataList>
+        {policies.map(({ slug: s, policy }) => (
+          <DataListItem key={s}>
+            <ListRow asChild>
               <Link to={`/policies/${encodeURIComponent(s)}`}>
-                <ItemContent>
-                  <ItemTitle>
+                <ListRowContent>
+                  <ListRowTitle>
                     {s}
                     {policy.strength === "strong" && (
                       <Badge variant="outline">Passkey</Badge>
                     )}
-                  </ItemTitle>
-                  <ItemDescription>{summary(policy)}</ItemDescription>
-                </ItemContent>
+                  </ListRowTitle>
+                  <ListRowDescription>{summary(policy)}</ListRowDescription>
+                </ListRowContent>
               </Link>
-            </Item>
-          ))}
-        </ItemGroup>
-      )}
-    </>
+            </ListRow>
+          </DataListItem>
+        ))}
+      </DataList>
+    </ListPage>
   );
 }

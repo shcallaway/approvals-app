@@ -1,10 +1,16 @@
-import { SearchIcon } from "lucide-react";
+import {
+  Button,
+  Checkbox,
+  DataList,
+  DataListItem,
+  FilterBar,
+  Label,
+  ListRow,
+  ListRowContent,
+  ListRowTitle,
+  SectionLabel,
+} from "@shcallaway/gui";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Label } from "@/components/ui/label";
 
 /** How many recently used servers are lifted to the top. */
 const RECENT_LIMIT = 6;
@@ -43,31 +49,31 @@ export function ServerPicker({
   };
 
   const row = (slug: string) => (
-    <Item key={slug} variant="outline" size="sm" asChild>
-      <Label>
-        <Checkbox
-          checked={picked.has(slug)}
-          onCheckedChange={(v) => setMany([slug], v === true)}
-        />
-        <ItemContent>
-          <ItemTitle className="break-all">{slug}</ItemTitle>
-        </ItemContent>
-      </Label>
-    </Item>
+    <DataListItem key={slug}>
+      <ListRow asChild>
+        <Label>
+          <Checkbox
+            checked={picked.has(slug)}
+            onCheckedChange={(v) => setMany([slug], v === true)}
+          />
+          <ListRowContent>
+            <ListRowTitle className="break-all">{slug}</ListRowTitle>
+          </ListRowContent>
+        </Label>
+      </ListRow>
+    </DataListItem>
   );
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          className="pl-9"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search servers"
-          aria-label="Search servers"
-        />
-      </div>
+      <FilterBar
+        search={{
+          value: query,
+          onChange: (e) => setQuery(e.target.value),
+          placeholder: "Search servers",
+          "aria-label": "Search servers",
+        }}
+      />
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground tabular-nums">
           {picked.size} selected
@@ -99,16 +105,14 @@ export function ServerPicker({
         <>
           {top.length > 0 && (
             <>
-              <p className="text-sm font-medium">Recently used</p>
-              <ItemGroup className="gap-2">{top.map(row)}</ItemGroup>
+              <SectionLabel>Recently used</SectionLabel>
+              <DataList>{top.map(row)}</DataList>
             </>
           )}
           {top.length > 0 && rest.length > 0 && (
-            <p className="text-sm font-medium">Other servers</p>
+            <SectionLabel>Other servers</SectionLabel>
           )}
-          {rest.length > 0 && (
-            <ItemGroup className="gap-2">{rest.map(row)}</ItemGroup>
-          )}
+          {rest.length > 0 && <DataList>{rest.map(row)}</DataList>}
         </>
       )}
     </div>

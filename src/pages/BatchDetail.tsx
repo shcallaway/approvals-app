@@ -4,39 +4,31 @@ import type {
   DecisionResult,
 } from "@shcallaway/approvals-protocol";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { TriangleAlertIcon } from "lucide-react";
+import {
+  ActionBar,
+  ActionMessage,
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Checkbox,
+  DataList,
+  DataListItem,
+  DetailPage,
+  ListRow,
+  ListRowActions,
+  ListRowContent,
+  ListRowDescription,
+  ListRowTitle,
+  SectionHeader,
+  TextLink,
+  useAction,
+} from "@shcallaway/gui";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArgsPreview } from "@/components/ArgsPreview";
-import { Facts } from "@/components/Facts";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
-import {
-  ErrorText,
-  LoadingButton,
-  PageHeader,
-  PageStatus,
-} from "@/components/page";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item";
-import { useAction } from "../lib/action";
-import { ApiError, api } from "../lib/api";
+import { ApiError, api, errorMessage } from "../lib/api";
 import { absolute, plural, relative, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
@@ -58,23 +50,21 @@ function BatchItem({
   const id = `item-${item.index}`;
   const [itemText, itemVariant] = statusBadge(item.status);
   return (
-    <Item variant="outline" className="items-start">
-      <ItemMedia>
-        {canSelect ? (
-          <Checkbox
-            id={id}
-            checked={checked}
-            onCheckedChange={(v) => onChecked(v === true)}
-            aria-label={`Approve item ${item.index}`}
-          />
-        ) : (
-          <span className="w-4 text-center text-xs text-muted-foreground tabular-nums">
-            {item.index}
-          </span>
-        )}
-      </ItemMedia>
-      <ItemContent className="min-w-0">
-        <ItemTitle className="flex-wrap">
+    <ListRow interactive={false} className="items-start">
+      {canSelect ? (
+        <Checkbox
+          id={id}
+          checked={checked}
+          onCheckedChange={(v) => onChecked(v === true)}
+          aria-label={`Approve item ${item.index}`}
+        />
+      ) : (
+        <span className="w-4 text-center text-xs text-muted-foreground tabular-nums">
+          {item.index}
+        </span>
+      )}
+      <ListRowContent>
+        <ListRowTitle className="flex-wrap">
           <label htmlFor={canSelect ? id : undefined} className="break-all">
             {item.operation}
           </label>
@@ -88,33 +78,37 @@ function BatchItem({
           ) : (
             <Badge variant="outline">No approval needed</Badge>
           )}
-        </ItemTitle>
-        {item.note && <ItemDescription>{item.note}</ItemDescription>}
+        </ListRowTitle>
+        {item.note && <ListRowDescription>{item.note}</ListRowDescription>}
         {item.judge?.verdict === "escalate" && (
-          <ItemDescription>AI review: {item.judge.reason}</ItemDescription>
+          <ListRowDescription>
+            AI review: {item.judge.reason}
+          </ListRowDescription>
         )}
         {item.judge?.verdict === "approve" && batch.status !== "pending" && (
-          <ItemDescription>AI review: {item.judge.reason}</ItemDescription>
+          <ListRowDescription>
+            AI review: {item.judge.reason}
+          </ListRowDescription>
         )}
-        <ItemDescription>
+        <ListRowDescription>
           {item.gated ? item.rule_label : "Runs with the batch"}
           {item.ran_at ? ` · ran ${relative(item.ran_at)}` : ""}
           {item.is_error && item.status !== "skipped"
             ? " · returned an error"
             : ""}
-        </ItemDescription>
+        </ListRowDescription>
         <ArgsPreview value={item.args_preview} />
-        <ItemDescription>
+        <ListRowDescription>
           Args hash{" "}
           <code className="font-mono break-all">{item.args_hash}</code>
-        </ItemDescription>
-      </ItemContent>
+        </ListRowDescription>
+      </ListRowContent>
       {batch.status !== "pending" && (
-        <ItemActions>
+        <ListRowActions>
           <Badge variant={itemVariant}>{itemText}</Badge>
-        </ItemActions>
+        </ListRowActions>
       )}
-    </Item>
+    </ListRow>
   );
 }
 
@@ -151,24 +145,24 @@ export function BatchDetail() {
   );
   const gate = usePasskeyGate(needsPasskey);
   // `decide` is hoisted; it runs only on click. A dismissed prompt shows nothing.
-  const approve = useAction(() => decide("approved"));
-  const deny = useAction(() => decide("denied"));
+  const approve = useAction(() => decide("approved"), {
+    describe: errorMessage,
+  });
+  const deny = useAction(() => decide("denied"), { describe: errorMessage });
 
   if (q.isPending || q.isError || !batch) {
     const missing = q.error instanceof ApiError && q.error.status === 404;
     return (
-      <>
-        <PageHeader title="Batch" />
-        <PageStatus
-          loading={q.isPending}
-          error={
-            missing
-              ? "This batch doesn't exist."
-              : "The batch couldn’t be loaded."
-          }
-          onRetry={missing ? undefined : () => void q.refetch()}
-        />
-      </>
+      <DetailPage
+        title="Batch"
+        status={q.isPending ? "loading" : "error"}
+        error={
+          missing
+            ? "This batch doesn't exist."
+            : "The batch couldn’t be loaded."
+        }
+        onRetry={missing ? undefined : () => void q.refetch()}
+      />
     );
   }
 
@@ -208,101 +202,86 @@ export function BatchDetail() {
   const [statusText, statusVariant] = statusBadge(batch.status);
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
+  const facts = [
+    {
+      label: "Requested by",
+      value: batch.client
+        ? `${batch.requested_by} (${batch.client})`
+        : batch.requested_by,
+    },
+    { label: "Requested", value: absolute(batch.created_at) },
+    pending ? { label: "Expires", value: relative(batch.expires_at) } : null,
+    batch.decided_at
+      ? {
+          label: "Decided",
+          value: `${absolute(batch.decided_at)}${batch.decision_via ? ` via ${batch.decision_via}` : ""}`,
+        }
+      : null,
+  ].filter((item) => item !== null);
+
   return (
-    <>
-      <PageHeader
-        title={batch.title}
-        description={<Badge variant={statusVariant}>{statusText}</Badge>}
-      />
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Facts
-            items={[
-              {
-                label: "Requested by",
-                value: batch.client
-                  ? `${batch.requested_by} (${batch.client})`
-                  : batch.requested_by,
-              },
-              { label: "Requested", value: absolute(batch.created_at) },
-              pending
-                ? { label: "Expires", value: relative(batch.expires_at) }
-                : null,
-              batch.decided_at
-                ? {
-                    label: "Decided",
-                    value: `${absolute(batch.decided_at)}${batch.decision_via ? ` via ${batch.decision_via}` : ""}`,
-                  }
-                : null,
-            ].filter((item) => item !== null)}
-          />
-        </CardContent>
-      </Card>
+    <DetailPage
+      title={batch.title}
+      meta={<Badge variant={statusVariant}>{statusText}</Badge>}
+      facts={facts}
+    >
       {pending && batch.judge_flagged > 0 && (
-        <Alert>
-          <TriangleAlertIcon />
+        <Alert tone="warning">
           <AlertDescription>
             AI review flagged {batch.judge_flagged} of {batch.gated_count}, so
             the batch waits for you
           </AlertDescription>
         </Alert>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {plural(batch.item_count, "item")}
-            {pending
-              ? ` · ${picked.size} of ${batch.gated_count} selected`
-              : ""}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ItemGroup className="gap-3">
-            {batch.items.map((item) => (
+      <section className="flex flex-col gap-3">
+        <SectionHeader
+          title={`${plural(batch.item_count, "item")}${
+            pending ? ` · ${picked.size} of ${batch.gated_count} selected` : ""
+          }`}
+        />
+        <DataList>
+          {batch.items.map((item) => (
+            <DataListItem key={item.index}>
               <BatchItem
-                key={item.index}
                 batch={batch}
                 item={item}
                 checked={item.request_id ? picked.has(item.request_id) : false}
                 onChecked={(v) => item.request_id && toggle(item.request_id, v)}
               />
-            ))}
-          </ItemGroup>
-        </CardContent>
-        {pending && canWeb && (
-          <CardFooter className="flex flex-col items-stretch gap-3">
-            <ErrorText>{error}</ErrorText>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {gate.blocked && (
-                <span className="mr-auto text-sm text-muted-foreground">
-                  Needs a passkey ·{" "}
-                  <Link to="/passkeys" className="underline underline-offset-4">
-                    Add one
-                  </Link>
-                </span>
-              )}
-              <LoadingButton
-                variant="outline"
-                loading={deny.busy}
-                disabled={busy}
-                onClick={() => void deny.run()}
-              >
-                Deny all
-              </LoadingButton>
-              <LoadingButton
-                loading={approve.busy}
-                disabled={busy || picked.size === 0 || gate.blocked}
-                onClick={() => void approve.run()}
-              >
-                Approve {picked.size}
-              </LoadingButton>
-            </div>
-          </CardFooter>
-        )}
-      </Card>
+            </DataListItem>
+          ))}
+        </DataList>
+      </section>
+      {pending && canWeb && (
+        <div className="flex flex-col gap-3">
+          {gate.blocked && (
+            <p className="text-sm text-muted-foreground">
+              Needs a passkey ·{" "}
+              <TextLink asChild>
+                <Link to="/passkeys">Add one</Link>
+              </TextLink>
+            </p>
+          )}
+          <ActionBar>
+            <Button
+              variant="outline"
+              loading={deny.busy}
+              disabled={busy}
+              onClick={() => void deny.run()}
+            >
+              Deny all
+            </Button>
+            <Button
+              loading={approve.busy}
+              disabled={busy || picked.size === 0 || gate.blocked}
+              onClick={() => void approve.run()}
+            >
+              Approve {picked.size}
+            </Button>
+          </ActionBar>
+          <ActionMessage tone="error">{error}</ActionMessage>
+        </div>
+      )}
       {pending && !canWeb && (
         <Alert>
           <AlertDescription>
@@ -310,6 +289,6 @@ export function BatchDetail() {
           </AlertDescription>
         </Alert>
       )}
-    </>
+    </DetailPage>
   );
 }
