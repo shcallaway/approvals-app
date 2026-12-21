@@ -41,6 +41,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Item as ItemRow,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePending } from "../App";
 import { useTurnOff } from "../components/AutoApprove";
@@ -209,31 +217,33 @@ function RanOnTheirOwn() {
         </CardAction>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableBody>
-            {ran.slice(0, AUTO_RAN_PREVIEW_LIMIT).map((row) => (
-              <TableRow key={row.key}>
-                <TableCell className="max-w-0 whitespace-normal">
-                  <div className="truncate font-medium">
-                    {row.href ? (
-                      <Link to={row.href} className="hover:underline">
-                        {row.title}
-                      </Link>
-                    ) : (
-                      row.title
-                    )}
-                  </div>
-                  <div className="truncate text-muted-foreground">
-                    {row.meta}
-                  </div>
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground">
-                  {relative(row.at)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ItemGroup>
+          {ran.slice(0, AUTO_RAN_PREVIEW_LIMIT).map((row) => (
+            <ItemRow
+              key={row.key}
+              size="sm"
+              className="flex-nowrap items-start px-0"
+            >
+              <ItemContent className="min-w-0">
+                <ItemTitle className="block w-full min-w-0 [overflow-wrap:anywhere]">
+                  {row.href ? (
+                    <Link to={row.href} className="hover:underline">
+                      {row.title}
+                    </Link>
+                  ) : (
+                    row.title
+                  )}
+                </ItemTitle>
+                <ItemDescription className="break-words">
+                  {row.meta}
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions className="shrink-0 text-xs text-muted-foreground">
+                {relative(row.at)}
+              </ItemActions>
+            </ItemRow>
+          ))}
+        </ItemGroup>
       </CardContent>
     </Card>
   );
@@ -255,44 +265,40 @@ function History({ items }: { items: Item[] }) {
   return (
     <Card>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Request</TableHead>
-              <TableHead className="text-right">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => {
-              const [text, variant] = statusBadge(item.status);
-              return (
-                <TableRow key={item.id}>
-                  <TableCell className="max-w-0 whitespace-normal">
+        <ItemGroup>
+          {items.map((item) => {
+            const [text, variant] = statusBadge(item.status);
+            return (
+              <ItemRow
+                key={item.id}
+                size="sm"
+                className="flex-nowrap items-start px-0"
+              >
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="block w-full min-w-0 [overflow-wrap:anywhere]">
                     <Link
                       to={
                         item.kind === "batch"
                           ? `/b/${item.id}`
                           : `/r/${item.id}`
                       }
-                      className="block"
+                      className="hover:underline"
                     >
-                      <div className="truncate font-medium hover:underline">
-                        {titleOf(item)}
-                      </div>
-                      <div className="truncate text-muted-foreground">
-                        {sourceOf(item)} · {item.requested_by} ·{" "}
-                        {relative(item.decided_at ?? item.created_at)}
-                      </div>
+                      {titleOf(item)}
                     </Link>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Badge variant={variant}>{text}</Badge>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                  </ItemTitle>
+                  <ItemDescription className="break-words">
+                    {sourceOf(item)} · {item.requested_by} ·{" "}
+                    {relative(item.decided_at ?? item.created_at)}
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions className="shrink-0">
+                  <Badge variant={variant}>{text}</Badge>
+                </ItemActions>
+              </ItemRow>
+            );
+          })}
+        </ItemGroup>
       </CardContent>
     </Card>
   );
@@ -452,7 +458,7 @@ function Queue({
                       />
                     </TableCell>
                   )}
-                  <TableCell className="max-w-0 whitespace-normal">
+                  <TableCell className="w-full max-w-0 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={
