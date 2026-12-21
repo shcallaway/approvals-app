@@ -85,7 +85,10 @@ const FORMAT: Array<[string, string]> = [
 
 function PolicyFormat() {
   return (
-    <div id="policy-format" className="flex flex-col gap-2 text-sm text-muted-foreground">
+    <div
+      id="policy-format"
+      className="flex flex-col gap-2 text-sm text-muted-foreground"
+    >
       <p className="font-medium text-foreground">Policy format</p>
       {FORMAT.map(([k, v]) => (
         <p key={k}>

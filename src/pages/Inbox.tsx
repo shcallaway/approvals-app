@@ -8,7 +8,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { InboxIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ErrorText, LoadingButton, PageHeader, PageStatus } from "@/components/page";
+import {
+  ErrorText,
+  LoadingButton,
+  PageHeader,
+  PageStatus,
+} from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -218,7 +223,9 @@ function RanOnTheirOwn() {
                       row.title
                     )}
                   </div>
-                  <div className="truncate text-muted-foreground">{row.meta}</div>
+                  <div className="truncate text-muted-foreground">
+                    {row.meta}
+                  </div>
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground">
                   {relative(row.at)}
@@ -262,7 +269,11 @@ function History({ items }: { items: Item[] }) {
                 <TableRow key={item.id}>
                   <TableCell className="max-w-0 whitespace-normal">
                     <Link
-                      to={item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`}
+                      to={
+                        item.kind === "batch"
+                          ? `/b/${item.id}`
+                          : `/r/${item.id}`
+                      }
                       className="block"
                     >
                       <div className="truncate font-medium hover:underline">
@@ -365,7 +376,12 @@ function Queue({
               variant="outline"
               loading={busy?.decision === "deny" && busy.ids.length > 1}
               disabled={busy !== null}
-              onClick={() => void decide("deny", selected.map((i) => i.id))}
+              onClick={() =>
+                void decide(
+                  "deny",
+                  selected.map((i) => i.id),
+                )
+              }
             >
               Deny {selected.length}
             </LoadingButton>
@@ -373,7 +389,12 @@ function Queue({
               size="sm"
               loading={busy?.decision === "approve" && busy.ids.length > 1}
               disabled={busy !== null || selectionBlocked}
-              onClick={() => void decide("approve", selected.map((i) => i.id))}
+              onClick={() =>
+                void decide(
+                  "approve",
+                  selected.map((i) => i.id),
+                )
+              }
             >
               Approve {selected.length}
             </LoadingButton>
@@ -389,7 +410,11 @@ function Queue({
                   <Checkbox
                     aria-label={`Select all ${items.length}`}
                     checked={
-                      allPicked ? true : selected.length > 0 ? "indeterminate" : false
+                      allPicked
+                        ? true
+                        : selected.length > 0
+                          ? "indeterminate"
+                          : false
                     }
                     onCheckedChange={(v) =>
                       setPicked(
@@ -409,13 +434,18 @@ function Queue({
             {items.map((item) => {
               const rowBusy = busy?.ids.includes(item.id) ?? false;
               return (
-                <TableRow key={item.id} data-state={picked.has(item.id) ? "selected" : undefined}>
+                <TableRow
+                  key={item.id}
+                  data-state={picked.has(item.id) ? "selected" : undefined}
+                >
                   {bulk && (
                     <TableCell>
                       <Checkbox
                         aria-label={`Select ${titleOf(item)}`}
                         checked={picked.has(item.id)}
-                        disabled={!picked.has(item.id) && picked.size >= BULK_CAP}
+                        disabled={
+                          !picked.has(item.id) && picked.size >= BULK_CAP
+                        }
                         onCheckedChange={(v) => toggle(item.id, v === true)}
                       />
                     </TableCell>
@@ -423,13 +453,21 @@ function Queue({
                   <TableCell className="max-w-0 whitespace-normal">
                     <div className="flex items-center gap-2">
                       <Link
-                        to={item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`}
+                        to={
+                          item.kind === "batch"
+                            ? `/b/${item.id}`
+                            : `/r/${item.id}`
+                        }
                         className="truncate font-medium hover:underline"
                       >
                         {titleOf(item)}
                       </Link>
-                      {item.kind === "batch" && <Badge variant="secondary">Batch</Badge>}
-                      {item.passkey_required && <Badge variant="outline">Passkey</Badge>}
+                      {item.kind === "batch" && (
+                        <Badge variant="secondary">Batch</Badge>
+                      )}
+                      {item.passkey_required && (
+                        <Badge variant="outline">Passkey</Badge>
+                      )}
                     </div>
                     <div className="truncate text-muted-foreground">
                       {sourceOf(item)} · {item.requested_by} · expires{" "}
@@ -438,7 +476,10 @@ function Queue({
                     {blocked(item) && (
                       <div className="text-muted-foreground">
                         Needs a passkey ·{" "}
-                        <Link to="/passkeys" className="underline underline-offset-4">
+                        <Link
+                          to="/passkeys"
+                          className="underline underline-offset-4"
+                        >
                           Add one
                         </Link>
                       </div>
@@ -449,7 +490,11 @@ function Queue({
                       <LoadingButton
                         size="sm"
                         variant="outline"
-                        loading={rowBusy && busy?.decision === "deny" && busy.ids.length === 1}
+                        loading={
+                          rowBusy &&
+                          busy?.decision === "deny" &&
+                          busy.ids.length === 1
+                        }
                         disabled={busy !== null}
                         onClick={() => void decide("deny", [item.id])}
                       >
@@ -457,7 +502,11 @@ function Queue({
                       </LoadingButton>
                       <LoadingButton
                         size="sm"
-                        loading={rowBusy && busy?.decision === "approve" && busy.ids.length === 1}
+                        loading={
+                          rowBusy &&
+                          busy?.decision === "approve" &&
+                          busy.ids.length === 1
+                        }
                         disabled={busy !== null || blocked(item)}
                         onClick={() => void decide("approve", [item.id])}
                       >

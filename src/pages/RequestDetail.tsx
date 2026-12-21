@@ -7,7 +7,12 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { Facts } from "@/components/Facts";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
-import { ErrorText, LoadingButton, PageHeader, PageStatus } from "@/components/page";
+import {
+  ErrorText,
+  LoadingButton,
+  PageHeader,
+  PageStatus,
+} from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -92,9 +97,7 @@ export function RequestDetail() {
     <>
       <PageHeader
         title={op}
-        description={
-          <Badge variant={statusVariant}>{statusText}</Badge>
-        }
+        description={<Badge variant={statusVariant}>{statusText}</Badge>}
       />
       <Card>
         <CardHeader>

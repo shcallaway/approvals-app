@@ -168,9 +168,7 @@ export function Passkeys() {
       <Card>
         <CardHeader>
           <CardTitle>Add a passkey</CardTitle>
-          <CardDescription>
-            You'll confirm on this device.
-          </CardDescription>
+          <CardDescription>You'll confirm on this device.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <form

@@ -10,7 +10,12 @@ import { Link, useParams } from "react-router-dom";
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { Facts } from "@/components/Facts";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
-import { ErrorText, LoadingButton, PageHeader, PageStatus } from "@/components/page";
+import {
+  ErrorText,
+  LoadingButton,
+  PageHeader,
+  PageStatus,
+} from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -77,7 +82,9 @@ function BatchItem({
             <Badge variant="secondary">AI flagged</Badge>
           )}
           {item.gated ? (
-            item.strength === "strong" && <Badge variant="outline">Passkey</Badge>
+            item.strength === "strong" && (
+              <Badge variant="outline">Passkey</Badge>
+            )
           ) : (
             <Badge variant="outline">No approval needed</Badge>
           )}
@@ -247,7 +254,9 @@ export function BatchDetail() {
         <CardHeader>
           <CardTitle>
             {plural(batch.item_count, "item")}
-            {pending ? ` · ${picked.size} of ${batch.gated_count} selected` : ""}
+            {pending
+              ? ` · ${picked.size} of ${batch.gated_count} selected`
+              : ""}
           </CardTitle>
         </CardHeader>
         <CardContent>

@@ -9,12 +9,7 @@ import {
 } from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Item,
   ItemActions,
@@ -85,7 +80,9 @@ export function Notifications() {
             <Item variant="outline">
               <ItemContent>
                 <ItemTitle>
-                  <Badge variant={browser.state === "on" ? "default" : "outline"}>
+                  <Badge
+                    variant={browser.state === "on" ? "default" : "outline"}
+                  >
                     {browser.state === "on" ? "On" : "Off"}
                   </Badge>
                 </ItemTitle>
@@ -130,7 +127,9 @@ export function Notifications() {
                     size="sm"
                     loading={busy === "enable"}
                     disabled={busy !== null}
-                    onClick={() => void run("enable", () => enablePush(browser))}
+                    onClick={() =>
+                      void run("enable", () => enablePush(browser))
+                    }
                   >
                     Turn on notifications
                   </LoadingButton>

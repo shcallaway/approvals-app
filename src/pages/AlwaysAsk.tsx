@@ -180,7 +180,9 @@ function Row({
             </Badge>
           )}
         </ItemTitle>
-        {tool.description && <ItemDescription>{tool.description}</ItemDescription>}
+        {tool.description && (
+          <ItemDescription>{tool.description}</ItemDescription>
+        )}
       </ItemContent>
     </Item>
   );
