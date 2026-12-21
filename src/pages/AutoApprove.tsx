@@ -1,36 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  ActionBar,
+  ActionMessage,
+  Alert,
+  AlertActions,
+  Badge,
+  Button,
+  Field,
+  isUserCancel,
+  Page,
+  Select,
+  SettingsSection,
+  TextLink,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@shcallaway/gui";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { LiveWindowStatus, useTurnOff } from "@/components/AutoApprove";
 import { PasskeyNotice } from "@/components/PasskeyNotice";
 import { ServerPicker } from "@/components/ServerPicker";
-import {
-  ErrorText,
-  LoadingButton,
-  PageHeader,
-  PageStatus,
-} from "@/components/page";
-import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { AutoApproveState, AutoApproveWindow } from "../gen/api";
-import { isUserCancel } from "../lib/action";
 import { api, errorMessage } from "../lib/api";
 import {
   AUTO_APPROVE_KEY,
@@ -62,29 +52,23 @@ export function AutoApprove() {
   const live = useLiveMode();
   const { query } = live;
   return (
-    <>
-      <PageHeader
-        title="Approval mode"
-        description={
-          <>
-            Always asks you: Face ID actions and tools in{" "}
-            <Link to="/always-ask" className="underline underline-offset-4">
-              Always ask me
-            </Link>
-            .
-          </>
-        }
-      />
-      {query.isPending || query.isError ? (
-        <PageStatus
-          loading={query.isPending}
-          error="Approval mode couldn’t be loaded."
-          onRetry={() => void query.refetch()}
-        />
-      ) : (
-        <ModePicker state={query.data} window={live.window} />
-      )}
-    </>
+    <Page
+      title="Approval mode"
+      description={
+        <>
+          Always asks you: Face ID actions and tools in{" "}
+          <TextLink asChild>
+            <Link to="/always-ask">Always ask me</Link>
+          </TextLink>
+          .
+        </>
+      }
+      status={query.isPending ? "loading" : query.isError ? "error" : "ready"}
+      error="Approval mode couldn’t be loaded."
+      onRetry={() => void query.refetch()}
+    >
+      {query.data && <ModePicker state={query.data} window={live.window} />}
+    </Page>
   );
 }
 
@@ -182,160 +166,130 @@ function ModePicker({
     }
   }
 
+  const description = MODES.find((m) => m.mode === mode)?.description;
+
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Mode</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <RadioGroup
-            aria-label="Mode"
-            value={mode}
-            disabled={busy || turningOff}
-            onValueChange={(value) => {
-              setError(null);
-              if (value === "manual") setDurationDraft(undefined);
-              setMode(value as Mode);
-            }}
-          >
-            {MODES.map((m) => (
-              <Label
-                key={m.mode}
-                htmlFor={`mode-${m.mode}`}
-                className="flex items-start gap-3 rounded-lg border p-4 has-[[data-state=checked]]:border-primary"
-              >
-                <RadioGroupItem
-                  value={m.mode}
-                  id={`mode-${m.mode}`}
-                  className="mt-0.5"
-                />
-                <div className="flex flex-1 flex-col gap-1">
-                  <span className="font-medium">{MODE_TITLES[m.mode]}</span>
-                  <span className="text-sm font-normal text-muted-foreground">
-                    {m.description}
-                  </span>
-                </div>
-                {liveMode === m.mode && <Badge>On</Badge>}
-              </Label>
-            ))}
-          </RadioGroup>
-          {configuring && (
-            <Field className="sm:max-w-xs">
-              <FieldLabel htmlFor="duration">Duration</FieldLabel>
-              <Select
-                disabled={busy || turningOff}
-                value={String(duration.seconds)}
-                onValueChange={setDurationDraft}
-              >
-                <SelectTrigger id="duration" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DURATIONS.map(({ seconds, label }) => (
-                    <SelectItem key={String(seconds)} value={String(seconds)}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-          {mode === "ai" && !state.ai_live && (
-            <p className="text-sm text-muted-foreground">
-              The AI reviewer is in trial: it reviews every call, and all of
-              them still ask you.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <SettingsSection title="Mode">
+        <ToggleGroup
+          type="single"
+          aria-label="Mode"
+          value={mode}
+          disabled={busy || turningOff}
+          onValueChange={(value) => {
+            if (!value) return;
+            setError(null);
+            if (value === "manual") setDurationDraft(undefined);
+            setMode(value as Mode);
+          }}
+        >
+          {MODES.map((m) => (
+            <ToggleGroupItem key={m.mode} value={m.mode}>
+              {MODE_TITLES[m.mode]}
+              {liveMode === m.mode && <Badge size="sm">On</Badge>}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <p className="text-sm text-muted-foreground">{description}</p>
+        {configuring && (
+          <Field label="Duration">
+            <Select
+              disabled={busy || turningOff}
+              value={String(duration.seconds)}
+              onChange={(e) => setDurationDraft(e.target.value)}
+            >
+              {DURATIONS.map(({ seconds, label }) => (
+                <option key={String(seconds)} value={String(seconds)}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {mode === "ai" && !state.ai_live && (
+          <p className="text-sm text-muted-foreground">
+            The AI reviewer is in trial: it reviews every call, and all of them
+            still ask you.
+          </p>
+        )}
+      </SettingsSection>
 
       {window && (
-        <Alert>
+        <Alert tone="info">
           <LiveWindowStatus window={window} />
-          <div className="col-start-2 mt-2 flex flex-col gap-2">
-            <div>
-              <LoadingButton
-                variant="outline"
-                size="sm"
-                loading={turningOff}
-                disabled={busy}
-                onClick={() => void turnOff()}
-              >
-                Turn off
-              </LoadingButton>
-            </div>
-            <ErrorText>{turnOffError}</ErrorText>
-          </div>
+          <AlertActions>
+            <Button
+              variant="outline"
+              size="sm"
+              loading={turningOff}
+              disabled={busy}
+              onClick={() => void turnOff()}
+            >
+              Turn off
+            </Button>
+          </AlertActions>
+          <ActionMessage tone="error">{turnOffError}</ActionMessage>
         </Alert>
       )}
 
       {configuring && kind && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Server scope</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <RadioGroup
-                aria-label="Server scope"
-                value={listed ? "selected" : "all"}
-                disabled={busy || turningOff}
-                onValueChange={(value) =>
-                  setScope({
-                    ...scope,
-                    [kind]: value === "selected" ? "selected" : "all",
-                  })
-                }
-              >
-                <div className="flex items-center gap-3">
-                  <RadioGroupItem value="all" id="scope-all" />
-                  <Label htmlFor="scope-all">
-                    All servers (including ones added later)
-                  </Label>
-                </div>
-                <div className="flex items-center gap-3">
-                  <RadioGroupItem value="selected" id="scope-selected" />
-                  <Label htmlFor="scope-selected">Only these servers…</Label>
-                </div>
-              </RadioGroup>
-              {listed &&
-                (servers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No servers are available to select.
-                  </p>
-                ) : (
-                  <ServerPicker
-                    key={kind}
-                    servers={servers}
-                    recent={recentServers(recent.data, state)}
-                    picked={chosen}
-                    onChange={(next) => setPicked({ ...picked, [kind]: next })}
-                  />
-                ))}
-            </CardContent>
-          </Card>
+          <SettingsSection title="Server scope">
+            <ToggleGroup
+              type="single"
+              aria-label="Server scope"
+              value={listed ? "selected" : "all"}
+              disabled={busy || turningOff}
+              onValueChange={(value) => {
+                if (!value) return;
+                setScope({
+                  ...scope,
+                  [kind]: value === "selected" ? "selected" : "all",
+                });
+              }}
+            >
+              <ToggleGroupItem value="all">
+                All servers (including ones added later)
+              </ToggleGroupItem>
+              <ToggleGroupItem value="selected">
+                Only these servers…
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {listed &&
+              (servers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No servers are available to select.
+                </p>
+              ) : (
+                <ServerPicker
+                  key={kind}
+                  servers={servers}
+                  recent={recentServers(recent.data, state)}
+                  picked={chosen}
+                  onChange={(next) => setPicked({ ...picked, [kind]: next })}
+                />
+              ))}
+          </SettingsSection>
 
           {noPasskey && <PasskeyNotice />}
 
-          <Card>
-            <CardFooter className="flex flex-col items-stretch gap-3">
-              <ErrorText>{error}</ErrorText>
-              {needsServers && servers.length > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Pick at least one server.
-                </p>
-              )}
-              <LoadingButton
-                size="lg"
+          <div className="flex flex-col gap-3">
+            <ActionMessage tone="error">{error}</ActionMessage>
+            {needsServers && servers.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Pick at least one server.
+              </p>
+            )}
+            <ActionBar>
+              <Button
                 loading={busy}
                 disabled={turningOff || needsServers || noPasskey}
                 onClick={() => void turnOn()}
               >
                 {window ? `Switch to ${MODE_TITLES[mode]}` : "Start"} (Face ID)
-              </LoadingButton>
-            </CardFooter>
-          </Card>
+              </Button>
+            </ActionBar>
+          </div>
         </>
       )}
     </>

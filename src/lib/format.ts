@@ -45,7 +45,7 @@ const STATUS: Record<Status, [string, BadgeVariant]> = {
   shadow: ["Shadow", "outline"],
 };
 
-/** Label and shadcn `Badge` variant for a request or batch status. */
+/** Label and gui `Badge` variant for a request or batch status. */
 export function statusBadge(status: Status): [string, BadgeVariant] {
   return STATUS[status] ?? [status, "outline"];
 }

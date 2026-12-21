@@ -14,18 +14,14 @@
   },
   "dependencies": {
     "@shcallaway/approvals-protocol": "https://github.com/shcallaway/approvals-protocol/releases/download/v0.3.0/shcallaway-approvals-protocol-0.3.0.tgz",
+    "@shcallaway/gui": "https://github.com/shcallaway/gui/releases/download/v4.0.0-next.6/shcallaway-gui-4.0.0-next.6.tgz",
     "@simplewebauthn/browser": "^13.2.2",
     "@tanstack/react-query": "^5.101.4",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "jose": "^6",
     "lucide-react": "^1.94.0",
-    "radix-ui": "^1.9.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.2",
-    "tailwind-merge": "^3.7.3",
-    "tw-animate-css": "^1.5.0"
+    "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
