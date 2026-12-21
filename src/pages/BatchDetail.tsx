@@ -11,15 +11,13 @@ import {
   AlertDescription,
   Badge,
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   Checkbox,
-  DataList,
-  DataListItem,
   DetailPage,
-  ListRow,
-  ListRowActions,
-  ListRowContent,
-  ListRowDescription,
-  ListRowTitle,
   SectionHeader,
   StatusLine,
   TextLink,
@@ -50,66 +48,61 @@ function BatchItem({
   const canSelect = selectable(batch, item);
   const id = `item-${item.index}`;
   const [itemText, itemVariant] = statusBadge(item.status);
-  return (
-    <ListRow interactive={false} className="items-start">
-      {canSelect ? (
-        <Checkbox
-          id={id}
-          checked={checked}
-          onCheckedChange={(v) => onChecked(v === true)}
-          aria-label={`Approve item ${item.index}`}
-        />
-      ) : (
-        <span className="w-4 text-center text-xs text-muted-foreground tabular-nums">
-          {item.index}
-        </span>
+  const badges = (
+    <>
+      {item.judge?.verdict === "escalate" && (
+        <Badge variant="secondary">AI flagged</Badge>
       )}
-      <ListRowContent>
-        <ListRowTitle className="flex-wrap">
-          <label htmlFor={canSelect ? id : undefined} className="break-all">
-            {item.operation}
-          </label>
-          {item.judge?.verdict === "escalate" && (
-            <Badge variant="secondary">AI flagged</Badge>
-          )}
-          {item.gated ? (
-            item.strength === "strong" && (
-              <Badge variant="outline">Passkey</Badge>
-            )
+      {item.gated ? (
+        item.strength === "strong" && <Badge variant="outline">Passkey</Badge>
+      ) : (
+        <Badge variant="outline">No approval needed</Badge>
+      )}
+      {batch.status !== "pending" && (
+        <Badge variant={itemVariant}>{itemText}</Badge>
+      )}
+    </>
+  );
+  const notes = [
+    item.judge &&
+    (item.judge.verdict === "escalate" || batch.status !== "pending")
+      ? `AI review: ${item.judge.reason}`
+      : null,
+    item.gated ? item.rule_label : "Runs with the batch",
+    item.ran_at ? `Ran ${relative(item.ran_at)}` : null,
+    item.is_error && item.status !== "skipped" ? "Returned an error" : null,
+  ].filter((n) => n !== null);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2 break-all">
+          {canSelect ? (
+            <label htmlFor={id} className="flex items-center gap-3">
+              <Checkbox
+                id={id}
+                checked={checked}
+                onCheckedChange={(v) => onChecked(v === true)}
+              />
+              {item.operation}
+            </label>
           ) : (
-            <Badge variant="outline">No approval needed</Badge>
+            item.operation
           )}
-        </ListRowTitle>
-        {item.note && <ListRowDescription>{item.note}</ListRowDescription>}
-        {item.judge?.verdict === "escalate" && (
-          <ListRowDescription>
-            AI review: {item.judge.reason}
-          </ListRowDescription>
-        )}
-        {item.judge?.verdict === "approve" && batch.status !== "pending" && (
-          <ListRowDescription>
-            AI review: {item.judge.reason}
-          </ListRowDescription>
-        )}
-        <ListRowDescription>
-          {item.gated ? item.rule_label : "Runs with the batch"}
-          {item.ran_at ? ` · ran ${relative(item.ran_at)}` : ""}
-          {item.is_error && item.status !== "skipped"
-            ? " · returned an error"
-            : ""}
-        </ListRowDescription>
+          {badges}
+        </CardTitle>
+        <CardDescription>
+          {[item.note, ...notes].filter(Boolean).join(" · ")}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
         <ArgsPreview value={item.args_preview} />
-        <ListRowDescription>
+        <p className="text-sm text-muted-foreground">
           Args hash{" "}
           <code className="font-mono break-all">{item.args_hash}</code>
-        </ListRowDescription>
-      </ListRowContent>
-      {batch.status !== "pending" && (
-        <ListRowActions>
-          <Badge variant={itemVariant}>{itemText}</Badge>
-        </ListRowActions>
-      )}
-    </ListRow>
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -238,18 +231,17 @@ export function BatchDetail() {
             pending ? ` · ${picked.size} of ${batch.gated_count} selected` : ""
           }`}
         />
-        <DataList>
+        <div className="flex flex-col gap-3">
           {batch.items.map((item) => (
-            <DataListItem key={item.index}>
-              <BatchItem
-                batch={batch}
-                item={item}
-                checked={item.request_id ? picked.has(item.request_id) : false}
-                onChecked={(v) => item.request_id && toggle(item.request_id, v)}
-              />
-            </DataListItem>
+            <BatchItem
+              key={item.index}
+              batch={batch}
+              item={item}
+              checked={item.request_id ? picked.has(item.request_id) : false}
+              onChecked={(v) => item.request_id && toggle(item.request_id, v)}
+            />
           ))}
-        </DataList>
+        </div>
       </section>
       {pending && canWeb && (
         <div className="flex flex-col gap-3">
