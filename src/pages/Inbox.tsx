@@ -427,7 +427,9 @@ function Queue({
                 </TableHead>
               )}
               <TableHead>Request</TableHead>
-              <TableHead className="text-right">Decision</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">
+                Decision
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -451,14 +453,14 @@ function Queue({
                     </TableCell>
                   )}
                   <TableCell className="max-w-0 whitespace-normal">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={
                           item.kind === "batch"
                             ? `/b/${item.id}`
                             : `/r/${item.id}`
                         }
-                        className="truncate font-medium hover:underline"
+                        className="font-medium break-all hover:underline"
                       >
                         {titleOf(item)}
                       </Link>
@@ -469,9 +471,36 @@ function Queue({
                         <Badge variant="outline">Passkey</Badge>
                       )}
                     </div>
-                    <div className="truncate text-muted-foreground">
+                    <div className="text-muted-foreground">
                       {sourceOf(item)} · {item.requested_by} · expires{" "}
                       {relative(item.expires_at)}
+                    </div>
+                    <div className="mt-2 flex gap-2 sm:hidden">
+                      <LoadingButton
+                        size="sm"
+                        variant="outline"
+                        loading={
+                          rowBusy &&
+                          busy?.decision === "deny" &&
+                          busy.ids.length === 1
+                        }
+                        disabled={busy !== null}
+                        onClick={() => void decide("deny", [item.id])}
+                      >
+                        Deny
+                      </LoadingButton>
+                      <LoadingButton
+                        size="sm"
+                        loading={
+                          rowBusy &&
+                          busy?.decision === "approve" &&
+                          busy.ids.length === 1
+                        }
+                        disabled={busy !== null || blocked(item)}
+                        onClick={() => void decide("approve", [item.id])}
+                      >
+                        Approve
+                      </LoadingButton>
                     </div>
                     {blocked(item) && (
                       <div className="text-muted-foreground">
@@ -485,8 +514,8 @@ function Queue({
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-wrap justify-end gap-2">
+                  <TableCell className="hidden text-right sm:table-cell">
+                    <div className="flex justify-end gap-2">
                       <LoadingButton
                         size="sm"
                         variant="outline"
