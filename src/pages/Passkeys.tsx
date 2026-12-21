@@ -1,8 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionMessage,
-  Alert,
-  AlertDescription,
   Badge,
   Button,
   ConfirmDialog,
@@ -22,6 +20,7 @@ import {
   ListRowTitle,
   SettingsPage,
   SettingsSection,
+  StatusLine,
 } from "@shcallaway/gui";
 import { useState } from "react";
 import type { Passkey, PasskeyList } from "../gen/api";
@@ -101,12 +100,10 @@ export function Passkeys() {
   return (
     <SettingsPage title="Passkeys" description={MODE[data.mode]}>
       {unusable && (
-        <Alert tone="warning">
-          <AlertDescription>
-            None of your passkeys works on this site yet. Strong approvals and
-            passkey or policy changes here need a passkey bound to {data.rp_id}.
-          </AlertDescription>
-        </Alert>
+        <StatusLine tone="warning">
+          None of your passkeys works on this site yet. Strong approvals and
+          passkey or policy changes here need a passkey bound to {data.rp_id}.
+        </StatusLine>
       )}
       <SettingsSection title="Your passkeys">
         {data.passkeys.length === 0 ? (

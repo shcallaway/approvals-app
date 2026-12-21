@@ -25,6 +25,9 @@ jobs:
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
+      # Design-system check (--ratchet: fails when a count grows above the baseline).
+      - name: gui-check
+        run: bunx gui-check --ratchet
       - name: Contract types match the offline schema snapshot
         run: bun run check:types
       - name: Audit

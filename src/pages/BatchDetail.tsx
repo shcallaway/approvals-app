@@ -21,6 +21,7 @@ import {
   ListRowDescription,
   ListRowTitle,
   SectionHeader,
+  StatusLine,
   TextLink,
   useAction,
 } from "@shcallaway/gui";
@@ -226,12 +227,10 @@ export function BatchDetail() {
       facts={facts}
     >
       {pending && batch.judge_flagged > 0 && (
-        <Alert tone="warning">
-          <AlertDescription>
-            AI review flagged {batch.judge_flagged} of {batch.gated_count}, so
-            the batch waits for you
-          </AlertDescription>
-        </Alert>
+        <StatusLine tone="warning">
+          AI review flagged {batch.judge_flagged} of {batch.gated_count}, so the
+          batch waits for you
+        </StatusLine>
       )}
       <section className="flex flex-col gap-3">
         <SectionHeader
