@@ -225,7 +225,7 @@ function RanOnTheirOwn() {
               className="flex-nowrap items-start px-0"
             >
               <ItemContent className="min-w-0">
-                <ItemTitle className="max-w-full break-words">
+                <ItemTitle className="block w-full min-w-0 [overflow-wrap:anywhere]">
                   {row.href ? (
                     <Link to={row.href} className="hover:underline">
                       {row.title}
@@ -234,7 +234,9 @@ function RanOnTheirOwn() {
                     row.title
                   )}
                 </ItemTitle>
-                <ItemDescription>{row.meta}</ItemDescription>
+                <ItemDescription className="break-words">
+                  {row.meta}
+                </ItemDescription>
               </ItemContent>
               <ItemActions className="shrink-0 text-xs text-muted-foreground">
                 {relative(row.at)}
@@ -273,7 +275,7 @@ function History({ items }: { items: Item[] }) {
                 className="flex-nowrap items-start px-0"
               >
                 <ItemContent className="min-w-0">
-                  <ItemTitle className="max-w-full break-words">
+                  <ItemTitle className="block w-full min-w-0 [overflow-wrap:anywhere]">
                     <Link
                       to={
                         item.kind === "batch"
@@ -285,7 +287,7 @@ function History({ items }: { items: Item[] }) {
                       {titleOf(item)}
                     </Link>
                   </ItemTitle>
-                  <ItemDescription>
+                  <ItemDescription className="break-words">
                     {sourceOf(item)} · {item.requested_by} ·{" "}
                     {relative(item.decided_at ?? item.created_at)}
                   </ItemDescription>
