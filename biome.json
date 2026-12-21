@@ -1,7 +1,9 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**/*.ts", "**/*.tsx"] },
+  "files": {
+    "includes": ["**/*.ts", "**/*.tsx", "!src/components/ui", "!src/hooks"]
+  },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",

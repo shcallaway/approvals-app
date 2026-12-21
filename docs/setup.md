@@ -42,7 +42,6 @@ bun run lint
 bun run typecheck
 bun run check:types
 bun run build
-bunx gui-check --ratchet
 ```
 
 `bun run build` produces the static frontend and `.vercel/output` (static assets plus an Edge BFF). To make a self-contained Bun image, run `bun scripts/build-railway-bundle.ts` after building and use `railway-bundle/` as the Docker build context. CI validates both builds. Production publishing on a main-branch push is opt-in: Vercel uses Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and secret `VERCEL_TOKEN`; Railway bundle publication uses `PUBLISH_RAILWAY_BUNDLE=true`. Leave them unset if hosting elsewhere.

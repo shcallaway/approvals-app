@@ -1,24 +1,28 @@
-import {
-  ActionBar,
-  ActionMessage,
-  AppPage,
-  Badge,
-  Button,
-  Code,
-  Facts,
-  PageSection,
-  StatusLine,
-  TextLink,
-  useAction,
-} from "@shcallaway/gui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { ArgsPreview } from "../components/ArgsPreview";
-import { usePasskeyGate } from "../components/PasskeyNotice";
 import type {
   ApprovalRequest,
   DecisionResult,
 } from "@shcallaway/approvals-protocol";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { ArgsPreview } from "@/components/ArgsPreview";
+import { Facts } from "@/components/Facts";
+import { usePasskeyGate } from "@/components/PasskeyNotice";
+import {
+  ErrorText,
+  LoadingButton,
+  PageHeader,
+  PageStatus,
+} from "@/components/page";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { useAction } from "../lib/action";
 import { ApiError, api } from "../lib/api";
 import { absolute, relative, splitOperation, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
@@ -42,22 +46,21 @@ export function RequestDetail() {
   const approve = useAction(() => decide("approved"));
   const deny = useAction(() => decide("denied"));
 
-  const breadcrumbs = [{ label: "Approvals", href: "/" }, { label: "Request" }];
   if (q.isPending || q.isError) {
     const missing = q.error instanceof ApiError && q.error.status === 404;
     return (
-      <AppPage
-        title="Request"
-        breadcrumbs={breadcrumbs}
-        linkAs={Link}
-        status={q.isPending ? "loading" : "error"}
-        error={
-          missing
-            ? "This request doesn't exist."
-            : "The request couldn’t be loaded."
-        }
-        onRetry={missing ? undefined : () => void q.refetch()}
-      />
+      <>
+        <PageHeader title="Request" />
+        <PageStatus
+          loading={q.isPending}
+          error={
+            missing
+              ? "This request doesn't exist."
+              : "The request couldn’t be loaded."
+          }
+          onRetry={missing ? undefined : () => void q.refetch()}
+        />
+      </>
     );
   }
   const r = q.data;
@@ -85,92 +88,102 @@ export function RequestDetail() {
     }
   }
 
-  const [statusText, statusLook] = statusBadge(r.status);
+  const [statusText, statusVariant] = statusBadge(r.status);
 
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
 
   return (
-    <AppPage
-      breadcrumbs={breadcrumbs}
-      linkAs={Link}
-      title={<span className="break-all">{op}</span>}
-      meta={<Badge {...statusLook}>{statusText}</Badge>}
-    >
-      <PageSection>
-        <Facts
-          items={[
-            { label: "Server", value: server },
-            { label: "Rule", value: r.rule_label },
-            pending && r.judge_reason
-              ? { label: "AI review", value: r.judge_reason }
-              : null,
-            {
-              label: "Requested by",
-              value: r.client
-                ? `${r.requested_by} (${r.client})`
-                : r.requested_by,
-            },
-            { label: "Requested", value: absolute(r.created_at) },
-            pending
-              ? { label: "Expires", value: relative(r.expires_at) }
-              : null,
-            {
-              label: "Approval",
-              value: r.passkey_required ? "Passkey" : "Tap",
-            },
-            r.decided_at
-              ? {
-                  label: "Decided",
-                  value: `${absolute(r.decided_at)}${r.decision_via ? ` via ${r.decision_via}` : ""}`,
-                }
-              : null,
-            r.read_only !== null
-              ? { label: "Read only", value: r.read_only ? "Yes" : "No" }
-              : null,
-            {
-              label: "Args hash",
-              value: <Code className="break-all">{r.args_hash}</Code>,
-            },
-          ].filter((item) => item !== null)}
-        />
-        <ArgsPreview value={r.args_preview} />
-      </PageSection>
-      {pending && canWeb && (
-        <PageSection>
-          <ActionBar pinned>
-            {gate.blocked && (
-              <span className="text-xs text-muted-foreground">
-                Needs a passkey ·{" "}
-                <TextLink asChild>
-                  <Link to="/passkeys">Add one</Link>
-                </TextLink>
-              </span>
-            )}
-            <Button
-              variant="outline"
-              loading={deny.busy}
-              disabled={busy}
-              onClick={() => void deny.run()}
-            >
-              Deny
-            </Button>
-            <Button
-              loading={approve.busy}
-              disabled={busy || gate.blocked}
-              onClick={() => void approve.run()}
-            >
-              Approve
-            </Button>
-          </ActionBar>
-          <ActionMessage tone="error">{error}</ActionMessage>
-        </PageSection>
-      )}
+    <>
+      <PageHeader
+        title={op}
+        description={<Badge variant={statusVariant}>{statusText}</Badge>}
+      />
+      <Card>
+        <CardHeader>
+          <CardTitle>Details</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <Facts
+            items={[
+              { label: "Server", value: server },
+              { label: "Rule", value: r.rule_label },
+              pending && r.judge_reason
+                ? { label: "AI review", value: r.judge_reason }
+                : null,
+              {
+                label: "Requested by",
+                value: r.client
+                  ? `${r.requested_by} (${r.client})`
+                  : r.requested_by,
+              },
+              { label: "Requested", value: absolute(r.created_at) },
+              pending
+                ? { label: "Expires", value: relative(r.expires_at) }
+                : null,
+              {
+                label: "Approval",
+                value: r.passkey_required ? "Passkey" : "Tap",
+              },
+              r.decided_at
+                ? {
+                    label: "Decided",
+                    value: `${absolute(r.decided_at)}${r.decision_via ? ` via ${r.decision_via}` : ""}`,
+                  }
+                : null,
+              r.read_only !== null
+                ? { label: "Read only", value: r.read_only ? "Yes" : "No" }
+                : null,
+              {
+                label: "Args hash",
+                value: (
+                  <code className="font-mono text-xs break-all">
+                    {r.args_hash}
+                  </code>
+                ),
+              },
+            ].filter((item) => item !== null)}
+          />
+          <ArgsPreview value={r.args_preview} />
+        </CardContent>
+        {pending && canWeb && (
+          <CardFooter className="flex flex-col items-stretch gap-3">
+            <ErrorText>{error}</ErrorText>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {gate.blocked && (
+                <span className="mr-auto text-sm text-muted-foreground">
+                  Needs a passkey ·{" "}
+                  <Link to="/passkeys" className="underline underline-offset-4">
+                    Add one
+                  </Link>
+                </span>
+              )}
+              <LoadingButton
+                variant="outline"
+                loading={deny.busy}
+                disabled={busy}
+                onClick={() => void deny.run()}
+              >
+                Deny
+              </LoadingButton>
+              <LoadingButton
+                loading={approve.busy}
+                disabled={busy || gate.blocked}
+                onClick={() => void approve.run()}
+              >
+                Approve
+              </LoadingButton>
+            </div>
+          </CardFooter>
+        )}
+      </Card>
       {pending && !canWeb && (
-        <StatusLine>
-          Its policy allows deciding it only outside this app
-        </StatusLine>
+        <Alert>
+          <AlertDescription>
+            Its policy allows deciding it only outside this app
+          </AlertDescription>
+        </Alert>
       )}
-    </AppPage>
+    </>
   );
 }

@@ -1,22 +1,23 @@
-import {
-  Alert,
-  AlertDescription,
-  AppPage,
-  Badge,
-  Button,
-  DataList,
-  DataListItem,
-  EmptyState,
-  ActionMessage,
-  ListRow,
-  ListRowActions,
-  ListRowContent,
-  ListRowMeta,
-  ListRowTitle,
-  SettingsSection,
-} from "@shcallaway/gui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  EmptyCard,
+  ErrorText,
+  LoadingButton,
+  PageHeader,
+  PageStatus,
+} from "@/components/page";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 import { errorMessage } from "../lib/api";
 import {
   disablePush,
@@ -55,133 +56,126 @@ export function Notifications() {
   const { browser, devices } = settings.data ?? {};
   const current = browser?.state === "on" ? browser.fingerprint : null;
 
+  if (settings.isPending || settings.isError || !browser || !devices)
+    return (
+      <>
+        <PageHeader title="Notifications" />
+        <PageStatus
+          loading={settings.isPending}
+          error="Notification settings couldn’t be loaded."
+          onRetry={() => void settings.refetch()}
+        />
+      </>
+    );
+
   return (
-    <AppPage
-      title="Notifications"
-      status={
-        settings.isPending ? "loading" : settings.isError ? "error" : "ready"
-      }
-      error={
-        settings.isError
-          ? "Notification settings couldn’t be loaded."
-          : undefined
-      }
-      onRetry={() => void settings.refetch()}
-    >
-      {browser && devices && (
-        <>
-          <SettingsSection title="This browser">
-            {browser.state === "on" || browser.state === "off" ? (
-              <DataList>
-                <DataListItem>
-                  <ListRow>
-                    <ListRowContent>
-                      <ListRowTitle>
-                        <Badge
-                          size="sm"
-                          tone={browser.state === "on" ? "success" : "neutral"}
-                        >
-                          {browser.state === "on" ? "On" : "Off"}
-                        </Badge>
-                      </ListRowTitle>
-                    </ListRowContent>
-                    <ListRowActions>
-                      {browser.state === "on" ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            loading={busy === "test"}
-                            disabled={busy !== null}
-                            onClick={() =>
-                              void run("test", async () => {
-                                const result = await sendTestPush(browser.sub);
-                                if (result.removed)
-                                  throw new Error(
-                                    "This subscription expired. Turn notifications on again.",
-                                  );
-                                if (!result.sent)
-                                  throw new Error(
-                                    "The test couldn’t be delivered.",
-                                  );
-                                setNote("Test sent.");
-                              })
-                            }
-                          >
-                            Send test
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            loading={busy === "disable"}
-                            disabled={busy !== null}
-                            onClick={() =>
-                              void run("disable", () =>
-                                disablePush(browser.sub),
-                              )
-                            }
-                          >
-                            Turn off
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          size="sm"
-                          loading={busy === "enable"}
-                          disabled={busy !== null}
-                          onClick={() =>
-                            void run("enable", () => enablePush(browser))
-                          }
-                        >
-                          Turn on notifications
-                        </Button>
+    <>
+      <PageHeader title="Notifications" />
+      <Card>
+        <CardHeader>
+          <CardTitle>This browser</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {browser.state === "on" || browser.state === "off" ? (
+            <Item variant="outline">
+              <ItemContent>
+                <ItemTitle>
+                  <Badge
+                    variant={browser.state === "on" ? "default" : "outline"}
+                  >
+                    {browser.state === "on" ? "On" : "Off"}
+                  </Badge>
+                </ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                {browser.state === "on" ? (
+                  <>
+                    <LoadingButton
+                      variant="ghost"
+                      size="sm"
+                      loading={busy === "test"}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void run("test", async () => {
+                          const result = await sendTestPush(browser.sub);
+                          if (result.removed)
+                            throw new Error(
+                              "This subscription expired. Turn notifications on again.",
+                            );
+                          if (!result.sent)
+                            throw new Error("The test couldn’t be delivered.");
+                          setNote("Test sent.");
+                        })
+                      }
+                    >
+                      Send test
+                    </LoadingButton>
+                    <LoadingButton
+                      variant="secondary"
+                      size="sm"
+                      loading={busy === "disable"}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void run("disable", () => disablePush(browser.sub))
+                      }
+                    >
+                      Turn off
+                    </LoadingButton>
+                  </>
+                ) : (
+                  <LoadingButton
+                    size="sm"
+                    loading={busy === "enable"}
+                    disabled={busy !== null}
+                    onClick={() =>
+                      void run("enable", () => enablePush(browser))
+                    }
+                  >
+                    Turn on notifications
+                  </LoadingButton>
+                )}
+              </ItemActions>
+            </Item>
+          ) : (
+            <Guidance state={browser.state} />
+          )}
+          {note && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {note}
+            </p>
+          )}
+          <ErrorText>{error}</ErrorText>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Devices</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {devices.length === 0 ? (
+            <EmptyCard title="No devices are registered." />
+          ) : (
+            <ItemGroup className="gap-2">
+              {devices.map((device) => (
+                <Item key={device.fingerprint} variant="outline">
+                  <ItemContent>
+                    <ItemTitle>
+                      {device.label}
+                      {current === device.fingerprint && (
+                        <Badge variant="secondary">This browser</Badge>
                       )}
-                    </ListRowActions>
-                  </ListRow>
-                </DataListItem>
-              </DataList>
-            ) : (
-              <Guidance state={browser.state} />
-            )}
-            {note && (
-              <p role="status" className="text-sm text-text-muted">
-                {note}
-              </p>
-            )}
-            <ActionMessage tone="error">{error}</ActionMessage>
-          </SettingsSection>
-          <SettingsSection title="Devices">
-            {devices.length === 0 ? (
-              <EmptyState>No devices are registered.</EmptyState>
-            ) : (
-              <DataList>
-                {devices.map((device) => (
-                  <DataListItem key={device.fingerprint}>
-                    <ListRow>
-                      <ListRowContent>
-                        <ListRowTitle>
-                          <span className="min-w-0 truncate font-medium">
-                            {device.label}
-                          </span>
-                          {current === device.fingerprint && (
-                            <span className="text-text-muted">
-                              This browser
-                            </span>
-                          )}
-                        </ListRowTitle>
-                        <ListRowMeta>
-                          Added {dateFormat.format(new Date(device.created_at))}
-                        </ListRowMeta>
-                      </ListRowContent>
-                    </ListRow>
-                  </DataListItem>
-                ))}
-              </DataList>
-            )}
-          </SettingsSection>
-        </>
-      )}
-    </AppPage>
+                    </ItemTitle>
+                    <ItemDescription>
+                      Added {dateFormat.format(new Date(device.created_at))}
+                    </ItemDescription>
+                  </ItemContent>
+                </Item>
+              ))}
+            </ItemGroup>
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
@@ -192,7 +186,7 @@ function Guidance({
 }) {
   if (state === "needs-install")
     return (
-      <Alert variant="info" announce={false}>
+      <Alert>
         <AlertDescription>
           In Safari, tap Share, then Add to Home Screen. Open Approvals from the
           new icon to turn on notifications.
@@ -201,7 +195,7 @@ function Guidance({
     );
   if (state === "blocked")
     return (
-      <Alert variant="warning" announce={false}>
+      <Alert>
         <AlertDescription>
           {isIOS()
             ? "To allow notifications, open Settings, then Notifications, then Approvals."
@@ -210,10 +204,12 @@ function Guidance({
       </Alert>
     );
   return (
-    <EmptyState>
-      {state === "unsupported"
-        ? "This browser can’t receive push notifications."
-        : "Push notifications aren’t set up yet."}
-    </EmptyState>
+    <EmptyCard
+      title={
+        state === "unsupported"
+          ? "This browser can’t receive push notifications."
+          : "Push notifications aren’t set up yet."
+      }
+    />
   );
 }

@@ -1,28 +1,45 @@
-import {
-  AppPage,
-  Badge,
-  Button,
-  Code,
-  ConfirmDialog,
-  DataList,
-  DataListItem,
-  EmptyState,
-  Field,
-  ActionMessage,
-  isUserCancel,
-  Input,
-  ListRow,
-  ListRowContent,
-  ListRowMeta,
-  ListRowTitle,
-  PageSection,
-  Textarea,
-  TextLink,
-} from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
+import {
+  EmptyCard,
+  ErrorText,
+  LoadingButton,
+  PageHeader,
+  PageStatus,
+} from "@/components/page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
+import { Textarea } from "@/components/ui/textarea";
 import type { ApprovalPolicy, PolicyList } from "../gen/api";
+import { isUserCancel } from "../lib/action";
 import { api, errorMessage } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";
@@ -68,11 +85,14 @@ const FORMAT: Array<[string, string]> = [
 
 function PolicyFormat() {
   return (
-    <div id="policy-format" className="space-y-2 text-sm text-muted-foreground">
-      <p className="font-medium">Policy format</p>
+    <div
+      id="policy-format"
+      className="flex flex-col gap-2 text-sm text-muted-foreground"
+    >
+      <p className="font-medium text-foreground">Policy format</p>
       {FORMAT.map(([k, v]) => (
         <p key={k}>
-          <Code>{k}</Code> {v}
+          <code className="font-mono text-foreground">{k}</code> {v}
         </p>
       ))}
     </div>
@@ -127,45 +147,57 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
   }
 
   return (
-    <PageSection>
-      {slug === null && (
-        <Field label="Server slug" className="sm:w-72">
-          <Input
-            value={name}
-            maxLength={64}
-            placeholder="obsidian"
-            autoCapitalize="none"
+    <Card>
+      <CardHeader>
+        <CardTitle>{slug === null ? "New policy" : slug}</CardTitle>
+        <CardDescription>
+          Calls to a server are gated by its policy.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {slug === null && (
+          <Field className="sm:max-w-xs">
+            <FieldLabel htmlFor="policy-slug">Server slug</FieldLabel>
+            <Input
+              id="policy-slug"
+              value={name}
+              maxLength={64}
+              placeholder="obsidian"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+        )}
+        <PolicyFormat />
+        <Field>
+          <FieldLabel htmlFor="policy-json">Policy JSON</FieldLabel>
+          <Textarea
+            id="policy-json"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             spellCheck={false}
-            onChange={(e) => setName(e.target.value)}
+            rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
+            className="font-mono text-xs"
+            aria-describedby="policy-format"
           />
         </Field>
-      )}
-      <PolicyFormat />
-      <Field label="Policy JSON">
-        <Textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-          rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
-          className="font-mono text-xs"
-          aria-describedby="policy-format"
-        />
-      </Field>
-      <ActionMessage tone="error">{error}</ActionMessage>
-      <div className="flex items-center gap-4">
-        <Button
+        <ErrorText>{error}</ErrorText>
+      </CardContent>
+      <CardFooter className="flex flex-wrap items-center gap-2">
+        <LoadingButton
           onClick={save}
           loading={saving && !removing}
-          disabled={saving || (slug !== null && text === original)}
+          disabled={slug !== null && text === original}
         >
           {slug === null ? "Add policy" : "Save"}
-        </Button>
-        <TextLink asChild>
+        </LoadingButton>
+        <Button asChild variant="ghost">
           <Link to="/policies">Cancel</Link>
-        </TextLink>
+        </Button>
         {slug !== null && (
           <Button
-            variant="ghost-destructive"
+            variant="destructive"
             className="ml-auto"
             disabled={saving}
             onClick={() => setRemoving(true)}
@@ -173,18 +205,31 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
             Remove policy
           </Button>
         )}
-      </div>
-      <ConfirmDialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title={`Remove the ${slug} policy?`}
-        description="Calls to this server stop being gated. You'll confirm with a passkey first."
-        confirmLabel="Remove"
-        destructive
-        loading={saving && removing}
-        onConfirm={() => void submit(null)}
-      />
-    </PageSection>
+      </CardFooter>
+      <AlertDialog open={removing} onOpenChange={setRemoving}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove the {slug} policy?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Calls to this server stop being gated. You'll confirm with a
+              passkey first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={saving && removing}
+              onClick={(e) => {
+                e.preventDefault();
+                void submit(null);
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
   );
 }
 
@@ -195,15 +240,16 @@ export function Policies() {
     queryKey: ["policies"],
     queryFn: () => api<PolicyList>("/policies"),
   });
-  const crumbs = [{ label: "Policies", href: "/policies" }];
   if (q.isPending || q.isError)
     return (
-      <AppPage
-        title="Policies"
-        status={q.isPending ? "loading" : "error"}
-        error={q.isError ? "Policies couldn’t be loaded." : undefined}
-        onRetry={() => void q.refetch()}
-      />
+      <>
+        <PageHeader title="Policies" />
+        <PageStatus
+          loading={q.isPending}
+          error="Policies couldn’t be loaded."
+          onRetry={() => void q.refetch()}
+        />
+      </>
     );
   const policies = [...q.data.policies].sort((a, b) =>
     a.slug.localeCompare(b.slug),
@@ -212,72 +258,58 @@ export function Policies() {
 
   if (isNew)
     return (
-      <AppPage
-        title="New policy"
-        linkAs={Link}
-        breadcrumbs={[...crumbs, { label: "New policy" }]}
-      >
+      <>
+        <PageHeader title="New policy" />
         <Editor slug={null} initial={TEMPLATE} />
-      </AppPage>
+      </>
     );
 
   if (slug)
     return (
-      <AppPage
-        title={slug}
-        linkAs={Link}
-        breadcrumbs={[...crumbs, { label: slug }]}
-      >
+      <>
+        <PageHeader title={slug} />
         {current ? (
           <Editor
             slug={slug}
             initial={JSON.stringify(current.policy, null, 2)}
           />
         ) : (
-          <EmptyState>No policy for {slug}.</EmptyState>
+          <EmptyCard title={`No policy for ${slug}.`} />
         )}
-      </AppPage>
+      </>
     );
 
   return (
-    <AppPage
-      title="Policies"
-      actions={
-        <Button asChild>
-          <Link to="/policies/new">New policy</Link>
-        </Button>
-      }
-    >
-      <PageSection>
-        {policies.length === 0 ? (
-          <EmptyState>No policies.</EmptyState>
-        ) : (
-          <DataList>
-            {policies.map(({ slug: s, policy }) => (
-              <DataListItem key={s}>
-                <Link
-                  to={`/policies/${encodeURIComponent(s)}`}
-                  className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ListRow className="py-2.5">
-                    <ListRowContent>
-                      <ListRowTitle>
-                        <span className="font-medium">{s}</span>
-                        {policy.strength === "strong" && (
-                          <Badge size="sm" tone="info">
-                            Passkey
-                          </Badge>
-                        )}
-                      </ListRowTitle>
-                      <ListRowMeta>{summary(policy)}</ListRowMeta>
-                    </ListRowContent>
-                  </ListRow>
-                </Link>
-              </DataListItem>
-            ))}
-          </DataList>
-        )}
-      </PageSection>
-    </AppPage>
+    <>
+      <PageHeader
+        title="Policies"
+        actions={
+          <Button asChild>
+            <Link to="/policies/new">New policy</Link>
+          </Button>
+        }
+      />
+      {policies.length === 0 ? (
+        <EmptyCard title="No policies" />
+      ) : (
+        <ItemGroup className="gap-2">
+          {policies.map(({ slug: s, policy }) => (
+            <Item key={s} variant="outline" asChild>
+              <Link to={`/policies/${encodeURIComponent(s)}`}>
+                <ItemContent>
+                  <ItemTitle>
+                    {s}
+                    {policy.strength === "strong" && (
+                      <Badge variant="outline">Passkey</Badge>
+                    )}
+                  </ItemTitle>
+                  <ItemDescription>{summary(policy)}</ItemDescription>
+                </ItemContent>
+              </Link>
+            </Item>
+          ))}
+        </ItemGroup>
+      )}
+    </>
   );
 }

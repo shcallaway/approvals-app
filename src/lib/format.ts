@@ -29,27 +29,25 @@ export function absolute(iso: string | null | undefined): string {
 }
 
 type Status = ApprovalRequest["status"] | ApprovalBatch["status"];
-type BadgeLook =
-  | { tone: "warning" | "info" | "success" | "danger" | "neutral" }
-  | { variant: "outline" };
+type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
-const STATUS: Record<Status, [string, BadgeLook]> = {
-  pending: ["Pending", { tone: "warning" }],
-  approved: ["Approved", { tone: "info" }],
-  executing: ["Running", { tone: "info" }],
-  running: ["Running", { tone: "info" }],
-  done: ["Done", { tone: "success" }],
-  partial: ["Partly done", { tone: "warning" }],
-  failed: ["Failed", { tone: "danger" }],
-  denied: ["Denied", { tone: "neutral" }],
-  expired: ["Expired", { tone: "neutral" }],
-  skipped: ["Skipped", { tone: "neutral" }],
-  shadow: ["Shadow", { variant: "outline" }],
+const STATUS: Record<Status, [string, BadgeVariant]> = {
+  pending: ["Pending", "default"],
+  approved: ["Approved", "secondary"],
+  executing: ["Running", "secondary"],
+  running: ["Running", "secondary"],
+  done: ["Done", "outline"],
+  partial: ["Partly done", "secondary"],
+  failed: ["Failed", "destructive"],
+  denied: ["Denied", "outline"],
+  expired: ["Expired", "outline"],
+  skipped: ["Skipped", "outline"],
+  shadow: ["Shadow", "outline"],
 };
 
-/** Label and `Badge` props (tone, or the outline variant) for a request or batch status. */
-export function statusBadge(status: Status): [string, BadgeLook] {
-  return STATUS[status] ?? [status, { tone: "neutral" }];
+/** Label and shadcn `Badge` variant for a request or batch status. */
+export function statusBadge(status: Status): [string, BadgeVariant] {
+  return STATUS[status] ?? [status, "outline"];
 }
 
 /** "obsidian:vault_write_note" -> ["obsidian", "vault_write_note"] */

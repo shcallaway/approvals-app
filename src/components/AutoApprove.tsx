@@ -1,4 +1,4 @@
-import { AlertDescription, AlertTitle } from "@shcallaway/gui";
+import { AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { AutoApproveState, AutoApproveWindow } from "../gen/api";
