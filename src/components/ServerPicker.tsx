@@ -1,13 +1,10 @@
-import {
-  Button,
-  Checkbox,
-  DataList,
-  DataListItem,
-  EmptyState,
-  FilterBar,
-  SectionHeader,
-} from "@shcallaway/gui";
+import { SearchIcon } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { Label } from "@/components/ui/label";
 
 /** How many recently used servers are lifted to the top. */
 const RECENT_LIMIT = 6;
@@ -46,35 +43,38 @@ export function ServerPicker({
   };
 
   const row = (slug: string) => (
-    <DataListItem key={slug}>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
+    <Item key={slug} variant="outline" size="sm" asChild>
+      <Label>
         <Checkbox
           checked={picked.has(slug)}
           onCheckedChange={(v) => setMany([slug], v === true)}
-          className="shrink-0"
         />
-        <span className="min-w-0 truncate text-sm">{slug}</span>
-      </label>
-    </DataListItem>
+        <ItemContent>
+          <ItemTitle className="break-all">{slug}</ItemTitle>
+        </ItemContent>
+      </Label>
+    </Item>
   );
 
   return (
-    <div className="grid gap-3">
-      <FilterBar
-        search={{
-          value: query,
-          onChange: (e) => setQuery(e.target.value),
-          placeholder: "Search servers",
-          "aria-label": "Search servers",
-        }}
-      />
+    <div className="flex flex-col gap-3">
+      <div className="relative">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          className="pl-9"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search servers"
+          aria-label="Search servers"
+        />
+      </div>
       <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="tabular-nums text-muted-foreground">
+        <span className="text-muted-foreground tabular-nums">
           {picked.size} selected
         </span>
-        <span className="flex gap-4">
+        <span className="flex gap-1">
           <Button
-            variant="link"
+            variant="ghost"
             size="sm"
             onClick={() => setMany(visible, true)}
             disabled={visible.length === 0}
@@ -82,7 +82,7 @@ export function ServerPicker({
             Select all
           </Button>
           <Button
-            variant="link"
+            variant="ghost"
             size="sm"
             onClick={() => setMany(visible, false)}
             disabled={visible.length === 0}
@@ -92,19 +92,23 @@ export function ServerPicker({
         </span>
       </div>
       {visible.length === 0 ? (
-        <EmptyState>No server matches “{query.trim()}”.</EmptyState>
+        <p className="text-sm text-muted-foreground">
+          No server matches “{query.trim()}”.
+        </p>
       ) : (
         <>
           {top.length > 0 && (
             <>
-              <SectionHeader title="Recently used" />
-              <DataList>{top.map(row)}</DataList>
+              <p className="text-sm font-medium">Recently used</p>
+              <ItemGroup className="gap-2">{top.map(row)}</ItemGroup>
             </>
           )}
           {top.length > 0 && rest.length > 0 && (
-            <SectionHeader title="Other servers" />
+            <p className="text-sm font-medium">Other servers</p>
           )}
-          {rest.length > 0 && <DataList>{rest.map(row)}</DataList>}
+          {rest.length > 0 && (
+            <ItemGroup className="gap-2">{rest.map(row)}</ItemGroup>
+          )}
         </>
       )}
     </div>

@@ -1,42 +1,46 @@
-import {
-  ActionMessage,
-  Alert,
-  AlertActions,
-  AlertDescription,
-  AppPage,
-  Badge,
-  Button,
-  DataList,
-  DataListItem,
-  DecisionQueue,
-  EmptyState,
-  ListRow,
-  ListRowContent,
-  ListRowMeta,
-  ListRowTitle,
-  ListRowTrailing,
-  PageSection,
-  PageStack,
-  SectionHeader,
-  StatusLine,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  TextLink,
-  type QueueItem,
-} from "@shcallaway/gui";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { usePending } from "../App";
-import { useTurnOff } from "../components/AutoApprove";
 import type {
   ApprovalBatch,
   ApprovalList,
   ApprovalRequest,
   BulkDecisionResult,
 } from "@shcallaway/approvals-protocol";
-import { api } from "../lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { InboxIcon, TriangleAlertIcon } from "lucide-react";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ErrorText, LoadingButton, PageHeader, PageStatus } from "@/components/page";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePending } from "../App";
+import { useTurnOff } from "../components/AutoApprove";
+import { api, errorMessage } from "../lib/api";
+import { isUserCancel } from "../lib/action";
 import {
   countdown,
   MODE_TITLES,
@@ -45,8 +49,8 @@ import {
   useRecentRequests,
 } from "../lib/autoApprove";
 import { plural, relative, splitOperation, statusBadge } from "../lib/format";
-import { usePasskeys } from "../lib/passkeys";
 import { assertFor } from "../lib/passkey";
+import { usePasskeys } from "../lib/passkeys";
 
 type Item = ApprovalRequest | ApprovalBatch;
 
@@ -95,24 +99,24 @@ function QueueStatus() {
   const enforcement = passkeys.data?.mode;
   if (enforcement === "shadow" || enforcement === "off") {
     return (
-      <StatusLine tone="warning">
-        {enforcement === "shadow"
-          ? "Shadow mode: gated calls are recorded and run normally"
-          : "Approvals are off: policies aren't evaluated"}
-      </StatusLine>
+      <Alert>
+        <TriangleAlertIcon />
+        <AlertDescription>
+          {enforcement === "shadow"
+            ? "Shadow mode: gated calls are recorded and run normally"
+            : "Approvals are off: policies aren't evaluated"}
+        </AlertDescription>
+      </Alert>
     );
   }
   if (!window) {
     return (
-      <StatusLine
-        action={
-          <TextLink asChild muted>
-            <Link to="/auto-approve">Change</Link>
-          </TextLink>
-        }
-      >
-        {MODE_TITLES[mode]}: every gated call waits for you
-      </StatusLine>
+      <p className="text-sm text-muted-foreground">
+        {MODE_TITLES[mode]}: every gated call waits for you.{" "}
+        <Link to="/auto-approve" className="underline underline-offset-4">
+          Change
+        </Link>
+      </p>
     );
   }
   const left =
@@ -120,30 +124,29 @@ function QueueStatus() {
       ? null
       : Math.ceil((Date.parse(window.expires_at) - now) / 1000);
   return (
-    <div className="grid gap-1">
-      <StatusLine
-        tone="info"
-        action={
-          <Button
-            variant="link"
+    <div className="flex flex-col gap-2">
+      <Alert>
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {MODE_TITLES[window.kind]} on
+            {left !== null && (
+              <>
+                {" "}
+                · <span className="tabular-nums">{countdown(left)}</span> left
+              </>
+            )}
+          </span>
+          <LoadingButton
+            variant="outline"
             size="sm"
-            className="h-auto min-h-0 p-0"
             loading={busy}
             onClick={() => void turnOff()}
           >
             Turn off
-          </Button>
-        }
-      >
-        {MODE_TITLES[window.kind]} on
-        {left !== null && (
-          <>
-            {" "}
-            · <span className="tabular-nums">{countdown(left)}</span> left
-          </>
-        )}
-      </StatusLine>
-      <ActionMessage tone="error">{error}</ActionMessage>
+          </LoadingButton>
+        </AlertDescription>
+      </Alert>
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }
@@ -154,15 +157,14 @@ function FirstPasskeyNotice() {
   if (!q.data || q.data.mode === "enforce") return null;
   if (q.data.configured_mode !== "enforce") return null;
   return (
-    <Alert variant="warning" announce={false}>
-      <AlertDescription>
-        Enforcement is on but waits for your first passkey.
-      </AlertDescription>
-      <AlertActions>
+    <Alert>
+      <TriangleAlertIcon />
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+        <span>Enforcement is on but waits for your first passkey.</span>
         <Button asChild size="sm" variant="outline">
           <Link to="/passkeys">Add a passkey</Link>
         </Button>
-      </AlertActions>
+      </AlertDescription>
     </Alert>
   );
 }
@@ -175,11 +177,8 @@ function RanOnTheirOwn() {
       .filter((b) => b.window_id === window.id)
       .map((row) => ({
         key: `batch:${row.id}`,
-        title: (
-          <Link to={`/b/${row.id}`} className="min-w-0 truncate font-medium">
-            {row.title}
-          </Link>
-        ),
+        title: row.title,
+        href: `/b/${row.id}`,
         meta: `${plural(row.items.length, "item")}, each reviewed`,
         at: row.created_at,
       })),
@@ -187,75 +186,298 @@ function RanOnTheirOwn() {
       .filter((c) => c.window_id === window.id)
       .map((row) => ({
         key: `call:${row.id}`,
-        title: (
-          <span className="min-w-0 truncate font-medium">
-            {splitOperation(row.operation)[1]}
-          </span>
-        ),
+        title: splitOperation(row.operation)[1],
+        href: null,
         meta: row.judge_reason ?? `${row.slug} · ${row.requested_by}`,
         at: row.created_at,
       })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   if (ran.length === 0) return null;
   return (
-    <PageSection>
-      <SectionHeader
-        title={`Ran on their own · ${ran.length}`}
-        actions={
-          <TextLink asChild muted>
+    <Card>
+      <CardHeader>
+        <CardTitle>Ran on their own · {ran.length}</CardTitle>
+        <CardAction>
+          <Button asChild variant="link" size="sm">
             <Link to="?view=recent">See all</Link>
-          </TextLink>
-        }
-      />
-      <DataList>
-        {ran.slice(0, AUTO_RAN_PREVIEW_LIMIT).map((row) => (
-          <DataListItem key={row.key}>
-            <ListRow>
-              <ListRowContent>
-                <ListRowTitle>{row.title}</ListRowTitle>
-                <ListRowMeta className="truncate">{row.meta}</ListRowMeta>
-              </ListRowContent>
-              <ListRowTrailing>{relative(row.at)}</ListRowTrailing>
-            </ListRow>
-          </DataListItem>
-        ))}
-      </DataList>
-    </PageSection>
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableBody>
+            {ran.slice(0, AUTO_RAN_PREVIEW_LIMIT).map((row) => (
+              <TableRow key={row.key}>
+                <TableCell className="max-w-0 whitespace-normal">
+                  <div className="truncate font-medium">
+                    {row.href ? (
+                      <Link to={row.href} className="hover:underline">
+                        {row.title}
+                      </Link>
+                    ) : (
+                      row.title
+                    )}
+                  </div>
+                  <div className="truncate text-muted-foreground">{row.meta}</div>
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground">
+                  {relative(row.at)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
 
 function History({ items }: { items: Item[] }) {
-  if (items.length === 0) return <EmptyState>No history.</EmptyState>;
+  if (items.length === 0)
+    return (
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <InboxIcon />
+          </EmptyMedia>
+          <EmptyTitle>No history</EmptyTitle>
+          <EmptyDescription>Decided requests show up here.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   return (
-    <DataList>
-      {items.map((item) => {
-        const [text, look] = statusBadge(item.status);
-        return (
-          <DataListItem key={item.id}>
-            <ListRow asChild>
-              <Link
-                to={item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`}
-              >
-                <ListRowContent>
-                  <ListRowTitle>
-                    <span className="min-w-0 truncate font-medium">
-                      {titleOf(item)}
-                    </span>
-                  </ListRowTitle>
-                  <ListRowMeta className="truncate">
-                    {sourceOf(item)} · {item.requested_by} ·{" "}
-                    {relative(item.decided_at ?? item.created_at)}
-                  </ListRowMeta>
-                </ListRowContent>
-                <ListRowTrailing>
-                  <Badge {...look}>{text}</Badge>
-                </ListRowTrailing>
-              </Link>
-            </ListRow>
-          </DataListItem>
-        );
-      })}
-    </DataList>
+    <Card>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Request</TableHead>
+              <TableHead className="text-right">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => {
+              const [text, variant] = statusBadge(item.status);
+              return (
+                <TableRow key={item.id}>
+                  <TableCell className="max-w-0 whitespace-normal">
+                    <Link
+                      to={item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`}
+                      className="block"
+                    >
+                      <div className="truncate font-medium hover:underline">
+                        {titleOf(item)}
+                      </div>
+                      <div className="truncate text-muted-foreground">
+                        {sourceOf(item)} · {item.requested_by} ·{" "}
+                        {relative(item.decided_at ?? item.created_at)}
+                      </div>
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Badge variant={variant}>{text}</Badge>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The pending queue: select rows to decide in bulk, or decide one row. */
+function Queue({
+  items,
+  noPasskey,
+  onDecide,
+}: {
+  items: Item[];
+  noPasskey: boolean;
+  onDecide(decision: string, ids: string[]): Promise<string | undefined>;
+}) {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<{ decision: string; ids: string[] } | null>(
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const blocked = (item: Item) => item.passkey_required && noPasskey;
+  const selected = items.filter((i) => picked.has(i.id));
+  const selectable = items.slice(0, BULK_CAP);
+  const allPicked =
+    selectable.length > 0 && selectable.every((i) => picked.has(i.id));
+  const selectionBlocked = selected.some(blocked);
+
+  async function decide(decision: string, ids: string[]) {
+    setBusy({ decision, ids });
+    setError(null);
+    setNotice(null);
+    try {
+      const outcome = await onDecide(decision, ids);
+      if (outcome) setNotice(outcome);
+      setPicked((current) => {
+        const next = new Set(current);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+    } catch (err) {
+      if (!isUserCancel(err)) setError(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const toggle = (id: string, on: boolean) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  if (items.length === 0)
+    return (
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <InboxIcon />
+          </EmptyMedia>
+          <EmptyTitle>Nothing waiting for you</EmptyTitle>
+          <EmptyDescription>
+            Requests from your agents show up here.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+
+  const bulk = items.length >= 2;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Waiting for you</CardTitle>
+        <CardDescription>{plural(items.length, "request")}</CardDescription>
+        {bulk && selected.length > 0 && (
+          <CardAction className="flex gap-2">
+            <LoadingButton
+              size="sm"
+              variant="outline"
+              loading={busy?.decision === "deny" && busy.ids.length > 1}
+              disabled={busy !== null}
+              onClick={() => void decide("deny", selected.map((i) => i.id))}
+            >
+              Deny {selected.length}
+            </LoadingButton>
+            <LoadingButton
+              size="sm"
+              loading={busy?.decision === "approve" && busy.ids.length > 1}
+              disabled={busy !== null || selectionBlocked}
+              onClick={() => void decide("approve", selected.map((i) => i.id))}
+            >
+              Approve {selected.length}
+            </LoadingButton>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {bulk && (
+                <TableHead className="w-8">
+                  <Checkbox
+                    aria-label={`Select all ${items.length}`}
+                    checked={
+                      allPicked ? true : selected.length > 0 ? "indeterminate" : false
+                    }
+                    onCheckedChange={(v) =>
+                      setPicked(
+                        v === true
+                          ? new Set(selectable.map((i) => i.id))
+                          : new Set(),
+                      )
+                    }
+                  />
+                </TableHead>
+              )}
+              <TableHead>Request</TableHead>
+              <TableHead className="text-right">Decision</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => {
+              const rowBusy = busy?.ids.includes(item.id) ?? false;
+              return (
+                <TableRow key={item.id} data-state={picked.has(item.id) ? "selected" : undefined}>
+                  {bulk && (
+                    <TableCell>
+                      <Checkbox
+                        aria-label={`Select ${titleOf(item)}`}
+                        checked={picked.has(item.id)}
+                        disabled={!picked.has(item.id) && picked.size >= BULK_CAP}
+                        onCheckedChange={(v) => toggle(item.id, v === true)}
+                      />
+                    </TableCell>
+                  )}
+                  <TableCell className="max-w-0 whitespace-normal">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`}
+                        className="truncate font-medium hover:underline"
+                      >
+                        {titleOf(item)}
+                      </Link>
+                      {item.kind === "batch" && <Badge variant="secondary">Batch</Badge>}
+                      {item.passkey_required && <Badge variant="outline">Passkey</Badge>}
+                    </div>
+                    <div className="truncate text-muted-foreground">
+                      {sourceOf(item)} · {item.requested_by} · expires{" "}
+                      {relative(item.expires_at)}
+                    </div>
+                    {blocked(item) && (
+                      <div className="text-muted-foreground">
+                        Needs a passkey ·{" "}
+                        <Link to="/passkeys" className="underline underline-offset-4">
+                          Add one
+                        </Link>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <LoadingButton
+                        size="sm"
+                        variant="outline"
+                        loading={rowBusy && busy?.decision === "deny" && busy.ids.length === 1}
+                        disabled={busy !== null}
+                        onClick={() => void decide("deny", [item.id])}
+                      >
+                        Deny
+                      </LoadingButton>
+                      <LoadingButton
+                        size="sm"
+                        loading={rowBusy && busy?.decision === "approve" && busy.ids.length === 1}
+                        disabled={busy !== null || blocked(item)}
+                        onClick={() => void decide("approve", [item.id])}
+                      >
+                        Approve
+                      </LoadingButton>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+        <ErrorText>{error}</ErrorText>
+        {notice && (
+          <Alert role="status">
+            <AlertDescription>{notice}</AlertDescription>
+          </Alert>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -270,36 +492,6 @@ export function Inbox() {
   const items = rows(q.data);
   const noPasskey =
     passkeys.data !== undefined && passkeys.data.passkeys.length === 0;
-
-  const queue: QueueItem[] = items.map((item) => ({
-    id: item.id,
-    title: titleOf(item),
-    badges: (
-      <>
-        {item.kind === "batch" && (
-          <Badge size="sm" tone="neutral">
-            Batch
-          </Badge>
-        )}
-        {item.passkey_required && (
-          <Badge size="sm" tone="info">
-            Passkey
-          </Badge>
-        )}
-      </>
-    ),
-    meta: `${sourceOf(item)} · ${item.requested_by} · expires ${relative(item.expires_at)}`,
-    href: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
-    blockedReason:
-      item.passkey_required && noPasskey ? (
-        <>
-          Needs a passkey ·{" "}
-          <TextLink asChild>
-            <Link to="/passkeys">Add one</Link>
-          </TextLink>
-        </>
-      ) : undefined,
-  }));
 
   async function decide(decision: string, ids: string[]) {
     const verdict = decision === "approve" ? "approved" : "denied";
@@ -328,52 +520,35 @@ export function Inbox() {
   }
 
   return (
-    <Tabs
-      asChild
-      value={view}
-      onValueChange={(v) =>
-        setParams(v === "recent" ? { view: "recent" } : {}, { replace: true })
-      }
-    >
-      <AppPage
-        title="Approvals"
-        status={q.isPending ? "loading" : q.isError ? "error" : "ready"}
-        error={q.isError ? "Approvals couldn’t be loaded." : undefined}
-        onRetry={() => void q.refetch()}
-        tabs={
-          <TabsList aria-label="Approval history">
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-            <TabsTrigger value="recent">Recent</TabsTrigger>
-          </TabsList>
+    <>
+      <PageHeader title="Approvals" />
+      <Tabs
+        value={view}
+        onValueChange={(v) =>
+          setParams(v === "recent" ? { view: "recent" } : {}, { replace: true })
         }
       >
-        <TabsContent value="pending" className="mt-0">
-          <PageStack rhythm="compact">
-            <FirstPasskeyNotice />
-            <PageSection>
-              <DecisionQueue
-                label="Waiting for you"
-                status={<QueueStatus />}
-                items={queue}
-                decisions={[
-                  { id: "deny", label: "Deny" },
-                  { id: "approve", label: "Approve", primary: true },
-                ]}
-                onDecide={decide}
-                maxSelection={BULK_CAP}
-                linkAs={Link}
-                empty={<EmptyState>Nothing waiting for you.</EmptyState>}
-              />
-            </PageSection>
-            <RanOnTheirOwn />
-          </PageStack>
-        </TabsContent>
-        <TabsContent value="recent" className="mt-0">
-          <PageSection>
-            <History items={items} />
-          </PageSection>
-        </TabsContent>
-      </AppPage>
-    </Tabs>
+        <TabsList aria-label="Approval history">
+          <TabsTrigger value="pending">Pending</TabsTrigger>
+          <TabsTrigger value="recent">Recent</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {q.isPending || q.isError ? (
+        <PageStatus
+          loading={q.isPending}
+          error="Approvals couldn’t be loaded."
+          onRetry={() => void q.refetch()}
+        />
+      ) : view === "pending" ? (
+        <>
+          <FirstPasskeyNotice />
+          <QueueStatus />
+          <Queue items={items} noPasskey={noPasskey} onDecide={decide} />
+          <RanOnTheirOwn />
+        </>
+      ) : (
+        <History items={items} />
+      )}
+    </>
   );
 }
