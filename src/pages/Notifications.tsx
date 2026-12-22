@@ -2,7 +2,6 @@ import {
   ActionMessage,
   Alert,
   AlertDescription,
-  Inline,
   Button,
   EmptyState,
   ResourceList,
@@ -79,46 +78,42 @@ export function Notifications() {
     >
       <SettingsSection title="This browser">
         {browser.state === "on" || browser.state === "off" ? (
-          <StatusLine status={browser.state === "on" ? "ok" : "off"}>
+          <StatusLine
+            status={browser.state === "on" ? "ok" : "off"}
+            {...(browser.state === "on"
+              ? {
+                  actions: [
+                    {
+                      label: busy === "test" ? "Sending…" : "Send test",
+                      disabled: busy !== null,
+                      onClick: () =>
+                        void run("test", async () => {
+                          const result = await sendTestPush(browser.sub);
+                          if ((result.removed ?? 0) > 0)
+                            throw new Error(
+                              "This subscription expired. Turn notifications on again.",
+                            );
+                          if ((result.sent ?? 0) === 0)
+                            throw new Error("The test couldn’t be delivered.");
+                          setNote("Test sent.");
+                        }),
+                    },
+                    {
+                      label: busy === "disable" ? "Turning off…" : "Turn off",
+                      disabled: busy !== null,
+                      onClick: () =>
+                        void run("disable", () => disablePush(browser.sub)),
+                    },
+                  ],
+                }
+              : {})}
+          >
             {browser.state === "on"
-              ? "Notifications are on in this browser."
-              : "Notifications are off in this browser."}
+              ? "Notifications are on in this browser"
+              : "Notifications are off in this browser"}
           </StatusLine>
         ) : (
           <Guidance state={browser.state} />
-        )}
-        {browser.state === "on" && (
-          <Inline>
-            <Button
-              variant="outline"
-              loading={busy === "test"}
-              disabled={busy !== null}
-              onClick={() =>
-                void run("test", async () => {
-                  const result = await sendTestPush(browser.sub);
-                  if ((result.removed ?? 0) > 0)
-                    throw new Error(
-                      "This subscription expired. Turn notifications on again.",
-                    );
-                  if ((result.sent ?? 0) === 0)
-                    throw new Error("The test couldn’t be delivered.");
-                  setNote("Test sent.");
-                })
-              }
-            >
-              Send test
-            </Button>
-            <Button
-              variant="outline"
-              loading={busy === "disable"}
-              disabled={busy !== null}
-              onClick={() =>
-                void run("disable", () => disablePush(browser.sub))
-              }
-            >
-              Turn off
-            </Button>
-          </Inline>
         )}
         <ActionMessage tone="notice">{note}</ActionMessage>
         <ActionMessage tone="error">{error}</ActionMessage>
@@ -132,10 +127,11 @@ export function Notifications() {
             items={devices.map((device) => ({
               id: device.fingerprint,
               title: device.label,
-              ...(current === device.fingerprint
-                ? { description: "This browser" }
-                : {}),
-              timestamp: device.created_at,
+              description:
+                current === device.fingerprint
+                  ? "This browser"
+                  : "Another device",
+              timestamps: [{ label: "Added", at: device.created_at }],
             }))}
           />
         )}

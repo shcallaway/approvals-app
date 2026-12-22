@@ -6,6 +6,8 @@ import {
   AlertDescription,
   Button,
   DetailPage,
+  MetaLine,
+  Stack,
   TextLink,
   useAction,
   Timestamp,
@@ -15,14 +17,13 @@ import { Link, Navigate, useParams } from "react-router-dom";
 
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
-import { RequestState } from "@/components/RequestState";
 
 import {
   ApprovalRequestSchema,
   DecisionResultSchema,
 } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { splitOperation } from "../lib/format";
+import { requestStatus, splitOperation } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
@@ -32,41 +33,28 @@ function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
     pending && r.judge_reason !== null && r.judge_reason !== ""
       ? { label: "AI review", value: r.judge_reason }
       : null,
-    {
-      label: "Requested by",
-      value:
-        r.client === null || r.client === ""
-          ? r.requested_by
-          : `${r.requested_by} (${r.client})`,
-    },
+    { label: "Requested by", value: r.requested_by },
+    r.client === null || r.client === ""
+      ? null
+      : { label: "Client", value: r.client, code: true },
     { label: "Requested", value: <Timestamp value={r.created_at} /> },
     pending
       ? { label: "Expires", value: <Timestamp value={r.expires_at} /> }
-      : null,
+      : { label: "Outcome", value: requestStatus(r.status).label },
     {
       label: "Approval",
       value: r.passkey_required ? "Passkey" : "Tap",
     },
     r.decided_at === null
       ? null
-      : {
-          label: "Decided",
-          value: (
-            <>
-              <Timestamp value={r.decided_at} />
-              {r.decision_via === null || r.decision_via === ""
-                ? ""
-                : ` via ${r.decision_via}`}
-            </>
-          ),
-        },
+      : { label: "Decided", value: <Timestamp value={r.decided_at} /> },
+    r.decision_via === null || r.decision_via === ""
+      ? null
+      : { label: "Decided via", value: r.decision_via, code: true },
     r.read_only !== null
       ? { label: "Read only", value: r.read_only ? "Yes" : "No" }
       : null,
-    {
-      label: "Args hash",
-      value: <code className="font-mono text-xs break-all">{r.args_hash}</code>,
-    },
+    { label: "Args hash", value: r.args_hash, code: true },
   ].filter((item) => item !== null);
 }
 
@@ -145,21 +133,19 @@ export function RequestDetail() {
   const facts = requestFacts(r, server, pending);
 
   return (
-    <DetailPage
-      title={op}
-      meta={<RequestState status={r.status} />}
-      facts={facts}
-    >
+    <DetailPage title={op} state={requestStatus(r.status).tone} facts={facts}>
       <ArgsPreview value={r.args_preview} />
       {pending && canWeb && (
-        <div className="flex flex-col gap-3">
+        <Stack gap="sm">
           {gate.blocked && (
-            <p className="text-sm text-muted-foreground">
-              Needs a passkey ·{" "}
-              <TextLink asChild>
-                <Link to="/passkeys">Add one</Link>
-              </TextLink>
-            </p>
+            <MetaLine
+              items={[
+                "Needs a passkey",
+                <TextLink key="add" asChild>
+                  <Link to="/passkeys">Add one</Link>
+                </TextLink>,
+              ]}
+            />
           )}
           <ActionBar>
             <Button
@@ -179,7 +165,7 @@ export function RequestDetail() {
             </Button>
           </ActionBar>
           <ActionMessage tone="error">{error}</ActionMessage>
-        </div>
+        </Stack>
       )}
       {pending && !canWeb && (
         <Alert>

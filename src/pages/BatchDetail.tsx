@@ -7,19 +7,15 @@ import {
   ActionMessage,
   Alert,
   AlertDescription,
-  Badge,
-  Inline,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Checkbox,
-  Code,
-  Field,
   DetailPage,
+  Facts,
+  Inline,
+  MetaLine,
   SectionHeader,
+  Separator,
+  Stack,
   StatusLine,
   TextLink,
   useAction,
@@ -35,12 +31,13 @@ import { RequestState } from "@/components/RequestState";
 
 import { ApprovalBatchSchema, DecisionResultSchema } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { plural } from "../lib/format";
+import { plural, requestStatus } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 const selectable = (b: ApprovalBatch, i: ApprovalBatchItem) =>
   b.status === "pending" && i.gated && i.request_id !== null;
 
+/** One item as a flat section: name and status, one meta line, facts, arguments. */
 function BatchItem({
   batch,
   item,
@@ -54,70 +51,53 @@ function BatchItem({
 }) {
   const { judge } = item;
   const canSelect = selectable(batch, item);
-  const id = `item-${item.index}`;
-  const badges = (
-    <>
-      {judge?.verdict === "escalate" && (
-        <Badge variant="secondary">AI flagged</Badge>
-      )}
-      {item.gated ? (
-        item.strength === "strong" && <Badge variant="outline">Passkey</Badge>
-      ) : (
-        <Badge variant="outline">No approval needed</Badge>
-      )}
-      {batch.status !== "pending" && <RequestState status={item.status} />}
-    </>
-  );
-  const notes = [
+  const showJudge =
     judge !== null &&
-    (judge.verdict === "escalate" || batch.status !== "pending")
-      ? `AI review: ${judge.reason}`
-      : null,
-    item.gated ? item.rule_label : "Runs with the batch",
-    item.ran_at === null ? null : (
-      <>
-        Ran <Timestamp value={item.ran_at} />
-      </>
-    ),
-    item.is_error === true && item.status !== "skipped"
-      ? "Returned an error"
-      : null,
-  ].filter((n) => n !== null);
-
+    (judge.verdict === "escalate" || batch.status !== "pending");
+  let approvalNote: string | null = "No approval needed";
+  if (item.gated) approvalNote = item.strength === "strong" ? "Passkey" : null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{item.operation}</CardTitle>
-        <CardDescription>
-          {[item.note, ...notes]
-            .filter((n) => n !== null && n !== "")
-            .map((n, i) => (
-              <Fragment key={typeof n === "string" ? n : "ran"}>
-                {i > 0 && " · "}
-                {n}
-              </Fragment>
-            ))}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Inline>{badges}</Inline>
+    <Stack gap="sm">
+      <Inline>
         {canSelect && (
-          <Field label="Approve this item">
-            <Checkbox
-              id={id}
-              checked={checked}
-              onCheckedChange={(v) => {
-                onChecked(v === true);
-              }}
-            />
-          </Field>
+          <Checkbox
+            aria-label={`Approve ${item.operation}`}
+            checked={checked}
+            onCheckedChange={(v) => {
+              onChecked(v === true);
+            }}
+          />
         )}
-        <ArgsPreview value={item.args_preview} />
-        <p>
-          Args hash <Code>{item.args_hash}</Code>
-        </p>
-      </CardContent>
-    </Card>
+        <SectionHeader level={3} title={item.operation} />
+        {batch.status !== "pending" && <RequestState status={item.status} />}
+      </Inline>
+      <MetaLine
+        items={[
+          item.note,
+          judge?.verdict === "escalate" ? "AI flagged" : null,
+          approvalNote,
+          item.ran_at === null ? null : (
+            <>
+              Ran <Timestamp value={item.ran_at} />
+            </>
+          ),
+          item.is_error === true && item.status !== "skipped"
+            ? "Returned an error"
+            : null,
+        ]}
+      />
+      <ArgsPreview value={item.args_preview} />
+      <Facts
+        items={[
+          showJudge ? { label: "AI review", value: judge.reason } : null,
+          {
+            label: "Rule",
+            value: item.gated ? item.rule_label : "Runs with the batch",
+          },
+          { label: "Args hash", value: item.args_hash, code: true },
+        ].filter((fact) => fact !== null)}
+      />
+    </Stack>
   );
 }
 
@@ -219,36 +199,26 @@ export function BatchDetail() {
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
   const facts = [
-    {
-      label: "Requested by",
-      value:
-        batch.client === null || batch.client === ""
-          ? batch.requested_by
-          : `${batch.requested_by} (${batch.client})`,
-    },
+    { label: "Requested by", value: batch.requested_by },
+    batch.client === null || batch.client === ""
+      ? null
+      : { label: "Client", value: batch.client, code: true },
     { label: "Requested", value: <Timestamp value={batch.created_at} /> },
     pending
       ? { label: "Expires", value: <Timestamp value={batch.expires_at} /> }
-      : null,
+      : { label: "Outcome", value: requestStatus(batch.status).label },
     batch.decided_at === null
       ? null
-      : {
-          label: "Decided",
-          value: (
-            <>
-              <Timestamp value={batch.decided_at} />
-              {batch.decision_via === null || batch.decision_via === ""
-                ? ""
-                : ` via ${batch.decision_via}`}
-            </>
-          ),
-        },
+      : { label: "Decided", value: <Timestamp value={batch.decided_at} /> },
+    batch.decision_via === null || batch.decision_via === ""
+      ? null
+      : { label: "Decided via", value: batch.decision_via, code: true },
   ].filter((item) => item !== null);
 
   return (
     <DetailPage
       title={batch.title}
-      meta={<RequestState status={batch.status} />}
+      state={requestStatus(batch.status).tone}
       facts={facts}
     >
       {pending && batch.judge_flagged > 0 && (
@@ -257,35 +227,41 @@ export function BatchDetail() {
           batch waits for you
         </StatusLine>
       )}
-      <section className="flex flex-col gap-3">
+      <Stack gap="sm">
         <SectionHeader
           title={`${plural(batch.item_count, "item")}${
             pending ? ` · ${picked.size} of ${batch.gated_count} selected` : ""
           }`}
         />
-        <div className="flex flex-col gap-3">
-          {batch.items.map((item) => (
-            <BatchItem
-              key={item.index}
-              batch={batch}
-              item={item}
-              checked={item.request_id !== null && picked.has(item.request_id)}
-              onChecked={(v) => {
-                if (item.request_id !== null) toggle(item.request_id, v);
-              }}
-            />
+        <Stack>
+          {batch.items.map((item, position) => (
+            <Fragment key={item.index}>
+              {position > 0 && <Separator />}
+              <BatchItem
+                batch={batch}
+                item={item}
+                checked={
+                  item.request_id !== null && picked.has(item.request_id)
+                }
+                onChecked={(v) => {
+                  if (item.request_id !== null) toggle(item.request_id, v);
+                }}
+              />
+            </Fragment>
           ))}
-        </div>
-      </section>
+        </Stack>
+      </Stack>
       {pending && canWeb && (
-        <div className="flex flex-col gap-3">
+        <Stack gap="sm">
           {gate.blocked && (
-            <p className="text-sm text-muted-foreground">
-              Needs a passkey ·{" "}
-              <TextLink asChild>
-                <Link to="/passkeys">Add one</Link>
-              </TextLink>
-            </p>
+            <MetaLine
+              items={[
+                "Needs a passkey",
+                <TextLink key="add" asChild>
+                  <Link to="/passkeys">Add one</Link>
+                </TextLink>,
+              ]}
+            />
           )}
           <ActionBar>
             <Button
@@ -305,7 +281,7 @@ export function BatchDetail() {
             </Button>
           </ActionBar>
           <ActionMessage tone="error">{error}</ActionMessage>
-        </div>
+        </Stack>
       )}
       {pending && !canWeb && (
         <Alert>

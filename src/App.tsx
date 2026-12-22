@@ -102,7 +102,7 @@ function Shell() {
       items: NAV.map((item) => ({
         ...item,
         active: isActive(item.to, pathname),
-        badge: item.to === "/" && count > 0 ? count : undefined,
+        ...(item.to === "/" ? { attention: count } : {}),
       })),
     },
   ];
