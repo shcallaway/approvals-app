@@ -112,7 +112,11 @@ function Shell() {
       brand={{ name: "Approvals", icon: <InboxIcon />, to: "/" }}
       nav={nav}
       user={{
-        name: session.user.name ?? session.user.email ?? "Signed in",
+        ...(typeof session.user.name === "string" &&
+        session.user.name !== "" &&
+        session.user.name !== session.user.email
+          ? { name: session.user.name }
+          : {}),
         email: session.user.email ?? session.user.name ?? "Signed in",
         onSignOut: () => void signOut(),
       }}

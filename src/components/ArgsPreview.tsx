@@ -24,13 +24,9 @@ export function ArgsPreview({
   return (
     <Stack gap="sm">
       {diff.length > 0 && (
-        <CodeBlock
-          label="Approval policy change"
-          value={diff.join("\n")}
-          wrap
-        />
+        <CodeBlock label="Approval policy change" value={diff.join("\n")} />
       )}
-      <CodeBlock label={label} value={text} wrap />
+      <CodeBlock label={label} value={text} />
     </Stack>
   );
 }
