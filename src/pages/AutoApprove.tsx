@@ -65,12 +65,55 @@ export function AutoApprove() {
           .
         </>
       }
-      status={query.isPending ? "loading" : query.isError ? "error" : "ready"}
+      status={loadStatus(query)}
       error="Approval mode couldn’t be loaded."
       onRetry={() => void query.refetch()}
     >
-      {query.data && <ModePicker state={query.data} window={live.window} />}
+      {query.data !== undefined && (
+        <ModePicker state={query.data} window={live.window} />
+      )}
     </Page>
+  );
+}
+
+function loadStatus(q: {
+  isPending: boolean;
+  isError: boolean;
+}): "loading" | "error" | "ready" {
+  if (q.isPending) return "loading";
+  return q.isError ? "error" : "ready";
+}
+
+/** The running window, with the one action that ends it. */
+function LiveWindowAlert({
+  window,
+  busy,
+  turningOff,
+  turnOff,
+  error,
+}: {
+  window: AutoApproveWindow;
+  busy: boolean;
+  turningOff: boolean;
+  turnOff: () => Promise<void>;
+  error: string | null;
+}) {
+  return (
+    <Alert tone="info">
+      <LiveWindowStatus window={window} />
+      <AlertActions>
+        <Button
+          variant="outline"
+          size="sm"
+          loading={turningOff}
+          disabled={busy}
+          onClick={() => void turnOff()}
+        >
+          Turn off
+        </Button>
+      </AlertActions>
+      <ActionMessage tone="error">{error}</ActionMessage>
+    </Alert>
   );
 }
 
@@ -84,7 +127,7 @@ function ModePicker({
   const queryClient = useQueryClient();
   const passkeys = usePasskeys();
   const recent = useRecentRequests();
-  const liveMode: Mode = window ? window.kind : "manual";
+  const liveMode: Mode = window === null ? "manual" : window.kind;
   // The selection starts on the live mode and snaps back to it when that changes
   // (a window ends or is turned off); only AI review and Everything can be drafts.
   const [mode, setMode] = useState<Mode>(liveMode);
@@ -114,7 +157,7 @@ function ModePicker({
   const showingLive = mode === liveMode;
   const configuring = kind !== null && !showingLive;
   const chosen = new Set(
-    kind ? servers.filter((slug) => picked[kind].has(slug)) : [],
+    kind === null ? [] : servers.filter((slug) => picked[kind].has(slug)),
   );
   const listed = kind !== null && scope[kind] === "selected";
   const needsServers = configuring && listed && chosen.size === 0;
@@ -131,15 +174,7 @@ function ModePicker({
   } = useTurnOff(window?.id);
 
   async function turnOn() {
-    if (
-      !kind ||
-      !configuring ||
-      needsServers ||
-      busy ||
-      turningOff ||
-      noPasskey
-    )
-      return;
+    if (!configuring || needsServers || busy || turningOff || noPasskey) return;
     setBusy(true);
     setError(null);
     try {
@@ -151,7 +186,9 @@ function ModePicker({
           kind,
           // The gateway stores [] as a wildcard, including future servers.
           // A selected list stays explicit even if it names every current server.
-          servers: listed ? [...chosen].sort().map((slug) => ({ slug })) : [],
+          servers: listed
+            ? [...chosen].toSorted().map((slug) => ({ slug }))
+            : [],
           duration_seconds: duration.seconds,
           assertion,
         },
@@ -179,10 +216,11 @@ function ModePicker({
           value={mode}
           disabled={busy || turningOff}
           onValueChange={(value) => {
-            if (!value) return;
+            const next = MODES.find((m) => m.mode === value);
+            if (next === undefined) return;
             setError(null);
-            if (value === "manual") setDurationDraft(undefined);
-            setMode(value as Mode);
+            if (next.mode === "manual") setDurationDraft(undefined);
+            setMode(next.mode);
           }}
         >
           {MODES.map((m) => (
@@ -218,25 +256,17 @@ function ModePicker({
         )}
       </SettingsSection>
 
-      {window && (
-        <Alert tone="info">
-          <LiveWindowStatus window={window} />
-          <AlertActions>
-            <Button
-              variant="outline"
-              size="sm"
-              loading={turningOff}
-              disabled={busy}
-              onClick={() => void turnOff()}
-            >
-              Turn off
-            </Button>
-          </AlertActions>
-          <ActionMessage tone="error">{turnOffError}</ActionMessage>
-        </Alert>
+      {window !== null && (
+        <LiveWindowAlert
+          window={window}
+          busy={busy}
+          turningOff={turningOff}
+          turnOff={turnOff}
+          error={turnOffError}
+        />
       )}
 
-      {configuring && kind && (
+      {configuring && (
         <>
           <SettingsSection title="Server scope">
             <ToggleGroup
@@ -292,7 +322,8 @@ function ModePicker({
                 disabled={turningOff || needsServers || noPasskey}
                 onClick={() => void turnOn()}
               >
-                {window ? `Switch to ${MODE_TITLES[mode]}` : "Start"} (Face ID)
+                {window === null ? "Start" : `Switch to ${MODE_TITLES[mode]}`}{" "}
+                (Face ID)
               </Button>
             </ActionBar>
           </div>

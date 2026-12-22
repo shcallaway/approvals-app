@@ -47,6 +47,7 @@ function BatchItem({
   checked: boolean;
   onChecked: (v: boolean) => void;
 }) {
+  const { judge } = item;
   const canSelect = selectable(batch, item);
   const id = `item-${item.index}`;
   const [itemText, itemVariant] = statusBadge(item.status);
@@ -65,7 +66,6 @@ function BatchItem({
       )}
     </>
   );
-  const { judge } = item;
   const notes = [
     judge !== null &&
     (judge.verdict === "escalate" || batch.status !== "pending")
