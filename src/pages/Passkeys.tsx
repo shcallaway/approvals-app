@@ -1,10 +1,6 @@
 import {
   ActionMessage,
-  Badge,
   Button,
-  ConfirmDialog,
-  DataList,
-  DataListItem,
   EmptyState,
   Field,
   FormGrid,
@@ -12,11 +8,7 @@ import {
   FormGridItem,
   Input,
   isUserCancel,
-  ListRow,
-  ListRowActions,
-  ListRowContent,
-  ListRowDescription,
-  ListRowTitle,
+  ResourceList,
   SettingsPage,
   SettingsSection,
   StatusLine,
@@ -44,8 +36,6 @@ export function Passkeys() {
   });
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<Passkey | null>(null);
-  const [busyRemove, setBusyRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = () =>
@@ -67,7 +57,6 @@ export function Passkeys() {
   }
 
   async function remove(p: Passkey) {
-    setBusyRemove(true);
     setError(null);
     try {
       const assertion = await stepUp("passkey-delete");
@@ -75,13 +64,10 @@ export function Passkeys() {
         method: "POST",
         body: { assertion },
       });
-      setRemoving(null);
     } catch (err) {
       // A dismissed passkey prompt is not an error.
       if (!isUserCancel(err)) setError(errorMessage(err));
-      setRemoving(null);
     } finally {
-      setBusyRemove(false);
       await refresh();
     }
   }
@@ -102,7 +88,7 @@ export function Passkeys() {
   return (
     <SettingsPage title="Passkeys" description={MODE[data.mode]}>
       {unusable && (
-        <StatusLine tone="warning">
+        <StatusLine status="attention">
           None of your passkeys works on this site yet. Strong approvals and
           passkey or policy changes here need a passkey bound to {data.rp_id}.
         </StatusLine>
@@ -111,39 +97,34 @@ export function Passkeys() {
         {data.passkeys.length === 0 ? (
           <EmptyState title="No passkeys" />
         ) : (
-          <DataList>
-            {data.passkeys.map((p) => (
-              <DataListItem key={p.id}>
-                <ListRow interactive={false}>
-                  <ListRowContent>
-                    <ListRowTitle>
-                      {p.name}
-                      {!usableHere(p.rp_id) && (
-                        <Badge variant="outline">{p.rp_id}</Badge>
-                      )}
-                    </ListRowTitle>
-                    <ListRowDescription>
-                      Added {absolute(p.created_at)}
-                      {p.last_used_at === null
-                        ? " · never used"
-                        : ` · used ${relative(p.last_used_at)}`}
-                    </ListRowDescription>
-                  </ListRowContent>
-                  <ListRowActions>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setRemoving(p);
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  </ListRowActions>
-                </ListRow>
-              </DataListItem>
-            ))}
-          </DataList>
+          <ResourceList
+            aria-label="Your passkeys"
+            items={data.passkeys.map((p) => ({
+              id: p.id,
+              title: p.name,
+              description: `${
+                usableHere(p.rp_id) ? "" : `${p.rp_id} · `
+              }Added ${absolute(p.created_at)}${
+                p.last_used_at === null
+                  ? " · never used"
+                  : ` · used ${relative(p.last_used_at)}`
+              }`,
+              menu: [
+                {
+                  label: "Remove",
+                  onSelect: () => void remove(p),
+                  confirm: {
+                    title: `Remove "${p.name}"?`,
+                    description:
+                      data.passkeys.length === 1
+                        ? "It's your only passkey: strong approvals stop working until you add another."
+                        : "You'll confirm with a passkey first.",
+                    confirmLabel: "Remove",
+                  },
+                },
+              ],
+            }))}
+          />
         )}
       </SettingsSection>
       <SettingsSection
@@ -176,24 +157,6 @@ export function Passkeys() {
         </FormGrid>
         <ActionMessage tone="error">{error}</ActionMessage>
       </SettingsSection>
-      <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(null);
-        }}
-        title={`Remove "${removing?.name ?? ""}"?`}
-        description={
-          data.passkeys.length === 1
-            ? "It's your only passkey: strong approvals stop working until you add another."
-            : "You'll confirm with a passkey first."
-        }
-        confirmLabel="Remove"
-        destructive
-        loading={busyRemove}
-        onConfirm={() => {
-          if (removing) void remove(removing);
-        }}
-      />
     </SettingsPage>
   );
 }

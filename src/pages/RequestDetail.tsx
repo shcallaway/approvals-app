@@ -4,7 +4,6 @@ import {
   ActionMessage,
   Alert,
   AlertDescription,
-  Badge,
   Button,
   DetailPage,
   TextLink,
@@ -15,13 +14,14 @@ import { Link, Navigate, useParams } from "react-router-dom";
 
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
+import { RequestState } from "@/components/RequestState";
 
 import {
   ApprovalRequestSchema,
   DecisionResultSchema,
 } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { absolute, relative, splitOperation, statusBadge } from "../lib/format";
+import { absolute, relative, splitOperation } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
@@ -129,8 +129,6 @@ export function RequestDetail() {
     }
   }
 
-  const [statusText, statusVariant] = statusBadge(r.status);
-
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
 
@@ -139,7 +137,7 @@ export function RequestDetail() {
   return (
     <DetailPage
       title={op}
-      meta={<Badge variant={statusVariant}>{statusText}</Badge>}
+      meta={<RequestState status={r.status} />}
       facts={facts}
     >
       <ArgsPreview value={r.args_preview} />

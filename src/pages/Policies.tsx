@@ -1,21 +1,14 @@
 import {
   ActionBar,
   ActionMessage,
-  Badge,
   Button,
   Code,
   ConfirmDialog,
-  DataList,
-  DataListItem,
   EmptyState,
   Field,
   FormPage,
   isUserCancel,
   ListPage,
-  ListRow,
-  ListRowContent,
-  ListRowDescription,
-  ListRowTitle,
   Page,
   Textarea,
   Input,
@@ -167,18 +160,17 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
           }}
           spellCheck={false}
           rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
-          className="font-mono text-xs"
           aria-describedby="policy-format"
         />
       </Field>
       <ActionMessage tone="error">{error}</ActionMessage>
       <ActionBar>
-        <Button asChild variant="ghost">
+        <Button asChild variant="outline">
           <Link to="/policies">Cancel</Link>
         </Button>
         {slug !== null && (
           <Button
-            variant="destructive"
+            variant="outline"
             disabled={saving}
             onClick={() => {
               setRemoving(true);
@@ -246,33 +238,21 @@ export function Policies() {
   return (
     <ListPage
       title="Policies"
-      actions={
+      action={
         <Button asChild>
           <Link to="/policies/new">New policy</Link>
         </Button>
       }
       status={policies.length === 0 ? "empty" : "ready"}
-      emptyState={<EmptyState title="No policies" />}
-    >
-      <DataList>
-        {policies.map(({ slug: s, policy }) => (
-          <DataListItem key={s}>
-            <ListRow asChild>
-              <Link to={`/policies/${encodeURIComponent(s)}`}>
-                <ListRowContent>
-                  <ListRowTitle>
-                    {s}
-                    {policy.strength === "strong" && (
-                      <Badge variant="outline">Passkey</Badge>
-                    )}
-                  </ListRowTitle>
-                  <ListRowDescription>{summary(policy)}</ListRowDescription>
-                </ListRowContent>
-              </Link>
-            </ListRow>
-          </DataListItem>
-        ))}
-      </DataList>
-    </ListPage>
+      empty={{ title: "No policies" }}
+      linkAs={Link}
+      aria-label="Policies"
+      items={policies.map(({ slug: s, policy }) => ({
+        id: s,
+        title: s,
+        description: `${policy.strength === "strong" ? "Passkey · " : ""}${summary(policy)}`,
+        to: `/policies/${encodeURIComponent(s)}`,
+      }))}
+    />
   );
 }

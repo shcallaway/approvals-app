@@ -11,16 +11,11 @@ import {
   AlertDescription,
   Badge,
   Button,
-  DataList,
-  DataListItem,
   DecisionQueue,
   EmptyState,
   ListPage,
-  ListRow,
-  ListRowContent,
-  ListRowDescription,
-  ListRowTitle,
-  ListRowTrailing,
+  Page,
+  ResourceList,
   SectionHeader,
   StatusLine,
   Tabs,
@@ -42,7 +37,7 @@ import {
   useNow,
   useRecentRequests,
 } from "../lib/autoApprove";
-import { plural, relative, splitOperation, statusBadge } from "../lib/format";
+import { plural, relative, requestStatus, splitOperation } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 import { usePasskeys } from "../lib/passkeys";
 import { usePending } from "../lib/pending";
@@ -84,17 +79,22 @@ function sourceOf(item: Item) {
     : splitOperation(item.operation)[0];
 }
 
-/** The mode the queue is in: one line, with the one action that changes it. */
-function QueueStatus() {
-  const { query, window, mode } = useLiveMode();
+/** The mode the queue is in, as one line under the title. */
+function QueueStatus({
+  live,
+  error,
+}: {
+  live: ReturnType<typeof useLiveMode>;
+  error: string | null;
+}) {
+  const { query, window, mode } = live;
   const passkeys = usePasskeys();
-  const { turnOff, busy, error } = useTurnOff(window?.id);
   const now = useNow(window !== null && window.expires_at !== null);
   if (query.data === undefined) return null;
   const enforcement = passkeys.data?.mode;
   if (enforcement === "shadow" || enforcement === "off") {
     return (
-      <StatusLine tone="warning">
+      <StatusLine status="attention">
         {enforcement === "shadow"
           ? "Shadow mode: gated calls are recorded and run normally"
           : "Approvals are off: policies aren't evaluated"}
@@ -104,11 +104,8 @@ function QueueStatus() {
   if (window === null) {
     return (
       <StatusLine
-        action={
-          <TextLink asChild>
-            <Link to="/auto-approve">Change</Link>
-          </TextLink>
-        }
+        status="off"
+        action={{ label: "Change", href: "/auto-approve" }}
       >
         {MODE_TITLES[mode]}: every gated call waits for you.
       </StatusLine>
@@ -119,30 +116,13 @@ function QueueStatus() {
       ? null
       : Math.ceil((Date.parse(window.expires_at) - now) / 1000);
   return (
-    <div className="flex flex-col gap-2">
-      <StatusLine
-        tone="info"
-        action={
-          <Button
-            variant="link"
-            size="sm"
-            loading={busy}
-            onClick={() => void turnOff()}
-          >
-            Turn off
-          </Button>
-        }
-      >
+    <>
+      <StatusLine status="attention">
         {MODE_TITLES[window.kind]} on
-        {left !== null && (
-          <>
-            {" "}
-            · <span className="tabular-nums">{countdown(left)}</span> left
-          </>
-        )}
+        {left !== null && ` · ${countdown(left)} left`}
       </StatusLine>
-      {error !== null && <ActionMessage tone="error">{error}</ActionMessage>}
-    </div>
+      <ActionMessage tone="error">{error}</ActionMessage>
+    </>
   );
 }
 
@@ -157,7 +137,7 @@ function FirstPasskeyNotice() {
         Enforcement is on but waits for your first passkey.
       </AlertDescription>
       <AlertActions>
-        <Button asChild size="sm" variant="outline">
+        <Button asChild variant="outline">
           <Link to="/passkeys">Add a passkey</Link>
         </Button>
       </AlertActions>
@@ -165,32 +145,31 @@ function FirstPasskeyNotice() {
   );
 }
 
-function RanOnTheirOwn() {
-  const { query, window } = useLiveMode();
+function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
+  const { query, window } = live;
   if (window === null || query.data === undefined) return null;
   const ran = [
     ...query.data.recent_batches
       .filter((b) => b.window_id === window.id)
       .map((row) => ({
-        key: `batch:${row.id}`,
+        id: `batch:${row.id}`,
         title: row.title,
-        href: `/b/${row.id}`,
-        meta: `${plural(row.items.length, "item")}, each reviewed`,
-        at: row.created_at,
+        to: `/b/${row.id}`,
+        description: `${plural(row.items.length, "item")}, each reviewed`,
+        timestamp: row.created_at,
       })),
     ...query.data.recent
       .filter((c) => c.window_id === window.id)
       .map((row) => ({
-        key: `call:${row.id}`,
+        id: `call:${row.id}`,
         title: splitOperation(row.operation)[1],
-        href: null,
-        meta: row.judge_reason ?? `${row.slug} · ${row.requested_by}`,
-        at: row.created_at,
+        description: row.judge_reason ?? `${row.slug} · ${row.requested_by}`,
+        timestamp: row.created_at,
       })),
-  ].toSorted((a, b) => b.at.localeCompare(a.at));
+  ].toSorted((a, b) => b.timestamp.localeCompare(a.timestamp));
   if (ran.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3">
+    <section>
       <SectionHeader
         title={`Ran on their own · ${ran.length}`}
         actions={
@@ -199,59 +178,35 @@ function RanOnTheirOwn() {
           </TextLink>
         }
       />
-      <DataList>
-        {ran.slice(0, AUTO_RAN_PREVIEW_LIMIT).map((row) => (
-          <DataListItem key={row.key}>
-            <ListRow interactive={false}>
-              <ListRowContent>
-                <ListRowTitle>
-                  {row.href === null ? (
-                    row.title
-                  ) : (
-                    <Link to={row.href} className="hover:underline">
-                      {row.title}
-                    </Link>
-                  )}
-                </ListRowTitle>
-                <ListRowDescription>{row.meta}</ListRowDescription>
-              </ListRowContent>
-              <ListRowTrailing>{relative(row.at)}</ListRowTrailing>
-            </ListRow>
-          </DataListItem>
-        ))}
-      </DataList>
+      <ResourceList
+        aria-label="Ran on their own"
+        linkAs={Link}
+        items={ran.slice(0, AUTO_RAN_PREVIEW_LIMIT)}
+      />
     </section>
   );
 }
 
-function History({ items }: { items: Item[] }) {
-  return (
-    <DataList>
-      {items.map((item) => {
-        const [text, variant] = statusBadge(item.status);
-        return (
-          <DataListItem key={item.id}>
-            <ListRow asChild>
-              <Link
-                to={item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`}
-              >
-                <ListRowContent>
-                  <ListRowTitle>{titleOf(item)}</ListRowTitle>
-                  <ListRowDescription>
-                    {sourceOf(item)} · {item.requested_by} ·{" "}
-                    {relative(item.decided_at ?? item.created_at)}
-                  </ListRowDescription>
-                </ListRowContent>
-                <ListRowTrailing>
-                  <Badge variant={variant}>{text}</Badge>
-                </ListRowTrailing>
-              </Link>
-            </ListRow>
-          </DataListItem>
-        );
-      })}
-    </DataList>
-  );
+function historyItems(items: Item[]) {
+  return items.map((item) => {
+    const { label, tone } = requestStatus(item.status);
+    return {
+      id: item.id,
+      title: titleOf(item),
+      description: `${tone === null ? `${label} · ` : ""}${sourceOf(item)} · ${item.requested_by}`,
+      ...(tone === null ? {} : { status: tone }),
+      timestamp: item.decided_at ?? item.created_at,
+      to: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
+    };
+  });
+}
+
+function pageStatus(q: {
+  isPending: boolean;
+  isError: boolean;
+}): "loading" | "error" | "ready" {
+  if (q.isPending) return "loading";
+  return q.isError ? "error" : "ready";
 }
 
 function inboxStatus(
@@ -270,6 +225,12 @@ export function Inbox() {
   const pending = usePending();
   const recent = useRecentRequests(view === "recent");
   const passkeys = usePasskeys();
+  const live = useLiveMode();
+  const {
+    turnOff,
+    busy: turningOff,
+    error: turnOffError,
+  } = useTurnOff(live.window?.id);
   const q = view === "pending" ? pending : recent;
   const items = rows(q.data);
   const noPasskey = passkeys.data?.passkeys.length === 0;
@@ -300,86 +261,110 @@ export function Inbox() {
     }
   }
 
-  const status = inboxStatus(q, view === "recent" && items.length === 0);
+  const tabs = {
+    items: [
+      { value: "pending", label: "Pending" },
+      { value: "recent", label: "Recent" },
+    ],
+    value: view,
+    onValueChange: (v: string) => {
+      setParams(v === "recent" ? { view: "recent" } : {}, { replace: true });
+    },
+  };
 
-  return (
-    <Tabs
-      value={view}
-      onValueChange={(v) => {
-        setParams(v === "recent" ? { view: "recent" } : {}, { replace: true });
-      }}
-    >
+  if (view === "recent") {
+    return (
       <ListPage
         title="Approvals"
-        tabs={
-          <TabsList aria-label="Approval history">
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-            <TabsTrigger value="recent">Recent</TabsTrigger>
-          </TabsList>
-        }
-        status={status}
+        tabs={tabs}
+        status={inboxStatus(q, items.length === 0)}
         error="Approvals couldn’t be loaded."
         onRetry={() => void q.refetch()}
-        emptyState={
+        empty={{
+          title: "No history",
+          description: "Decided requests show up here.",
+        }}
+        linkAs={Link}
+        aria-label="Recent approvals"
+        items={historyItems(items)}
+      />
+    );
+  }
+
+  return (
+    <Page
+      title="Approvals"
+      {...(live.window === null
+        ? {}
+        : {
+            action: (
+              <Button
+                variant="outline"
+                loading={turningOff}
+                onClick={() => void turnOff()}
+              >
+                Turn off
+              </Button>
+            ),
+          })}
+      meta={<QueueStatus live={live} error={turnOffError} />}
+      status={pageStatus(q)}
+      error="Approvals couldn’t be loaded."
+      onRetry={() => void q.refetch()}
+    >
+      <Tabs value={tabs.value} onValueChange={tabs.onValueChange}>
+        <TabsList aria-label="Approval history">
+          {tabs.items.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <FirstPasskeyNotice />
+      <DecisionQueue
+        label="Waiting for you"
+        items={items.map((item) => ({
+          id: item.id,
+          title: titleOf(item),
+          badges: (
+            <>
+              {item.kind === "batch" && (
+                <Badge variant="secondary">Batch</Badge>
+              )}
+              {item.passkey_required && (
+                <Badge variant="outline">Passkey</Badge>
+              )}
+            </>
+          ),
+          meta: `${sourceOf(item)} · ${item.requested_by} · expires ${relative(item.expires_at)}`,
+          href: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
+          blockedReason:
+            item.passkey_required && noPasskey ? (
+              <>
+                Needs a passkey ·{" "}
+                <TextLink asChild>
+                  <Link to="/passkeys">Add one</Link>
+                </TextLink>
+              </>
+            ) : undefined,
+        }))}
+        decisions={[
+          { id: "deny", label: "Deny" },
+          { id: "approve", label: "Approve", primary: true },
+        ]}
+        onDecide={decide}
+        empty={
           <EmptyState
             icon={<InboxIcon />}
-            title="No history"
-            description="Decided requests show up here."
+            title="Nothing waiting for you"
+            description="Requests from your agents show up here."
           />
         }
-      >
-        {view === "pending" ? (
-          <>
-            <FirstPasskeyNotice />
-            <DecisionQueue
-              label="Waiting for you"
-              items={items.map((item) => ({
-                id: item.id,
-                title: titleOf(item),
-                badges: (
-                  <>
-                    {item.kind === "batch" && (
-                      <Badge variant="secondary">Batch</Badge>
-                    )}
-                    {item.passkey_required && (
-                      <Badge variant="outline">Passkey</Badge>
-                    )}
-                  </>
-                ),
-                meta: `${sourceOf(item)} · ${item.requested_by} · expires ${relative(item.expires_at)}`,
-                href: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
-                blockedReason:
-                  item.passkey_required && noPasskey ? (
-                    <>
-                      Needs a passkey ·{" "}
-                      <TextLink asChild>
-                        <Link to="/passkeys">Add one</Link>
-                      </TextLink>
-                    </>
-                  ) : undefined,
-              }))}
-              decisions={[
-                { id: "deny", label: "Deny" },
-                { id: "approve", label: "Approve", primary: true },
-              ]}
-              onDecide={decide}
-              status={<QueueStatus />}
-              empty={
-                <EmptyState
-                  icon={<InboxIcon />}
-                  title="Nothing waiting for you"
-                  description="Requests from your agents show up here."
-                />
-              }
-              linkAs={Link}
-              maxSelection={BULK_CAP}
-            />
-            <RanOnTheirOwn />
-          </>
-        ) : (
-          <History items={items} />
-        )}
-      </ListPage>
-    </Tabs>
+        linkAs={Link}
+        maxSelection={BULK_CAP}
+      />
+      <RanOnTheirOwn live={live} />
+    </Page>
   );
 }

@@ -1,18 +1,9 @@
 import {
   ActionMessage,
-  Badge,
-  Checkbox,
   ConfirmDialog,
-  DataList,
-  DataListItem,
-  FilterBar,
   isUserCancel,
   ListPage,
-  ListRow,
-  ListRowContent,
-  ListRowDescription,
-  ListRowTitle,
-  SectionHeader,
+  type ResourceListItem,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -81,97 +72,31 @@ export function AlwaysAsk() {
     <ListPage
       title="Always ask me"
       description="Tools that always wait for you, even during auto-approve."
-      filters={
-        all.length > 0 && (
-          <FilterBar
-            search={{
+      {...(all.length > 0
+        ? {
+            search: {
               value: query,
-              onChange: (e) => {
-                setQuery(e.target.value);
-              },
+              onChange: setQuery,
               placeholder: "Search servers",
-              "aria-label": "Search servers",
-            }}
-          />
-        )
-      }
+            },
+          }
+        : {})}
       status={pinsStatus(pins, all.length, servers.length)}
       error={pins.isError ? errorMessage(pins.error) : undefined}
       onRetry={() => void pins.refetch()}
       onClearFilters={() => {
         setQuery("");
       }}
-    >
-      <DataList>
-        {servers.map((s) => (
-          <DataListItem key={s.slug}>
-            <ListRow asChild>
-              <Link to={`/always-ask/${encodeURIComponent(s.slug)}`}>
-                <ListRowContent>
-                  <ListRowTitle>{s.slug}</ListRowTitle>
-                  <ListRowDescription>{serverSummary(s)}</ListRowDescription>
-                </ListRowContent>
-              </Link>
-            </ListRow>
-          </DataListItem>
-        ))}
-      </DataList>
-    </ListPage>
-  );
-}
-
-function Row({
-  tool,
-  strong,
-  busy,
-  onToggle,
-}: {
-  tool: PinTool;
-  strong: boolean;
-  busy: boolean;
-  onToggle: (on: boolean) => void;
-}) {
-  const glob = tool.pinned_by.find((p) => p.kind === "glob");
-  const idle = tool.pinned && tool.held === "never" && !strong;
-  return (
-    <DataListItem>
-      <ListRow interactive={false}>
-        {!strong && (
-          <Checkbox
-            checked={tool.pinned}
-            disabled={busy}
-            onCheckedChange={(v) => {
-              onToggle(v === true);
-            }}
-            aria-label={`Always ask me for ${tool.title ?? tool.name}`}
-          />
-        )}
-        <ListRowContent>
-          <ListRowTitle className="flex-wrap break-all">
-            {tool.title ?? tool.name}
-            {!strong && glob && (
-              <Badge
-                variant="secondary"
-                title="Pinned with every tool matching this pattern"
-              >
-                via {glob.pattern}
-              </Badge>
-            )}
-            {idle && (
-              <Badge
-                variant="outline"
-                title="Runs without asking today, so this pin has no effect yet"
-              >
-                No effect yet
-              </Badge>
-            )}
-          </ListRowTitle>
-          {tool.description && (
-            <ListRowDescription>{tool.description}</ListRowDescription>
-          )}
-        </ListRowContent>
-      </ListRow>
-    </DataListItem>
+      empty={{ title: "No servers" }}
+      linkAs={Link}
+      aria-label="Servers"
+      items={servers.map((s) => ({
+        id: s.slug,
+        title: s.slug,
+        description: serverSummary(s),
+        to: `/always-ask/${encodeURIComponent(s.slug)}`,
+      }))}
+    />
   );
 }
 
@@ -200,6 +125,68 @@ function descriptionProps(
   return {};
 }
 
+interface RowContext {
+  strong: boolean;
+  busy: string | null;
+  toggle: (tool: PinTool, on: boolean) => void;
+}
+
+function rowActions(tool: PinTool, ctx: RowContext): Partial<ResourceListItem> {
+  const { strong, toggle } = ctx;
+  if (strong) return {};
+  if (!tool.pinned)
+    return {
+      action: {
+        label: "Always ask",
+        loading: ctx.busy === tool.name,
+        onClick: () => {
+          toggle(tool, true);
+        },
+      },
+    };
+  const hasGlob = tool.pinned_by.some((p) => p.kind === "glob");
+  const name = tool.title ?? tool.name;
+  return {
+    menu: [
+      {
+        label: "Stop asking",
+        onSelect: () => {
+          toggle(tool, false);
+        },
+        ...(hasGlob
+          ? {}
+          : {
+              confirm: {
+                title: `Stop asking about ${name}?`,
+                description: "You'll confirm with Face ID.",
+                confirmLabel: "Stop asking",
+              },
+            }),
+      },
+    ],
+  };
+}
+
+function toolItem(tool: PinTool, ctx: RowContext): ResourceListItem {
+  const { strong } = ctx;
+  const glob = tool.pinned_by.find((p) => p.kind === "glob");
+  const idle = tool.pinned && tool.held === "never" && !strong;
+  const note = [
+    !strong && tool.pinned ? "Always asks me" : null,
+    !strong && glob ? `via ${glob.pattern}` : null,
+    idle ? "No effect yet: runs without asking today" : null,
+    tool.description === "" ? null : tool.description,
+  ]
+    .filter((n) => n !== null)
+    .join(" · ");
+  return {
+    id: tool.name,
+    title: tool.title ?? tool.name,
+    ...(note === "" ? {} : { description: note }),
+    ...rowActions(tool, ctx),
+  };
+}
+
 /** One server's tools, each with its "Always ask me" switch. */
 export function AlwaysAskServer() {
   const { slug = "" } = useParams();
@@ -226,8 +213,6 @@ export function AlwaysAskServer() {
             .includes(q),
         );
   const effectivePins = tools.filter((t) => t.pinned && t.held !== "never");
-  const idlePins = shown.filter((t) => t.pinned && t.held === "never");
-  const listed = strong ? shown : shown.filter((t) => !idlePins.includes(t));
 
   async function send(
     tool: PinTool,
@@ -291,68 +276,41 @@ export function AlwaysAskServer() {
   const failure = failureMessage(detail?.tools_status);
 
   return (
-    <ListPage
-      title={slug}
-      {...descriptionProps(strong, detail?.tools_status, effectivePins.length)}
-      filters={
-        !server.isPending && !unavailable ? (
-          <FilterBar
-            search={{
-              value: query,
-              onChange: (e) => {
-                setQuery(e.target.value);
+    <>
+      <ListPage
+        title={slug}
+        {...descriptionProps(
+          strong,
+          detail?.tools_status,
+          effectivePins.length,
+        )}
+        {...(!server.isPending && !unavailable
+          ? {
+              search: {
+                value: query,
+                onChange: setQuery,
+                placeholder: "Search tools",
               },
-              placeholder: "Search tools",
-              "aria-label": "Search tools",
-            }}
-          />
-        ) : null
-      }
-      status={serverStatus(server.isPending, unavailable, shown.length)}
-      error={failure}
-      {...(server.isError || detail?.tools_status === "unavailable"
-        ? {
-            onRetry: () => {
-              void server.refetch();
-            },
-          }
-        : {})}
-      onClearFilters={() => {
-        setQuery("");
-      }}
-    >
-      {error !== null && <ActionMessage tone="error">{error}</ActionMessage>}
-      <DataList>
-        {listed.map((tool) => (
-          <Row
-            key={tool.name}
-            tool={tool}
-            strong={strong}
-            busy={busy === tool.name}
-            onToggle={(on) => {
-              toggle(tool, on);
-            }}
-          />
-        ))}
-      </DataList>
-      {!strong && idlePins.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <SectionHeader title="Pins with no effect" />
-          <DataList>
-            {idlePins.map((tool) => (
-              <Row
-                key={tool.name}
-                tool={tool}
-                strong={false}
-                busy={busy === tool.name}
-                onToggle={(on) => {
-                  toggle(tool, on);
-                }}
-              />
-            ))}
-          </DataList>
-        </section>
-      )}
+            }
+          : {})}
+        status={serverStatus(server.isPending, unavailable, shown.length)}
+        error={failure}
+        {...(server.isError || detail?.tools_status === "unavailable"
+          ? {
+              onRetry: () => {
+                void server.refetch();
+              },
+            }
+          : {})}
+        {...(error === null
+          ? {}
+          : { meta: <ActionMessage tone="error">{error}</ActionMessage> })}
+        onClearFilters={() => {
+          setQuery("");
+        }}
+        aria-label="Tools"
+        items={shown.map((tool) => toolItem(tool, { strong, busy, toggle }))}
+      />
       <ConfirmDialog
         open={globOff !== null}
         onOpenChange={(open) => {
@@ -384,6 +342,6 @@ export function AlwaysAskServer() {
             void send(globOff.tool, false, globOff.patterns);
         }}
       />
-    </ListPage>
+    </>
   );
 }
