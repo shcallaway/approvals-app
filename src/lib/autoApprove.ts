@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
+import { ApprovalListSchema, AutoApproveStateSchema } from "../gen/schemas.gen";
 import { api } from "./api";
 import { splitOperation } from "./format";
 
@@ -30,7 +31,7 @@ export const DURATIONS = [
 function useAutoApprove() {
   return useQuery({
     queryKey: AUTO_APPROVE_KEY,
-    queryFn: () => api<AutoApproveState>("/auto-approve"),
+    queryFn: () => api("/auto-approve", AutoApproveStateSchema),
     // New calls show up while a window runs; an idle inbox stays quiet.
     refetchInterval: (q) => (q.state.data?.window ? 10_000 : 60_000),
   });
@@ -98,7 +99,7 @@ export function scopeLabel(
 export function useRecentRequests(enabled = true) {
   return useQuery({
     queryKey: ["requests", "recent"],
-    queryFn: () => api<ApprovalList>("/requests?status=recent&limit=50"),
+    queryFn: () => api("/requests?status=recent&limit=50", ApprovalListSchema),
     enabled,
   });
 }

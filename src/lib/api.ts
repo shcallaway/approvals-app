@@ -69,10 +69,10 @@ const errorBodySchema = z.object({
   outcome: z.string().optional(),
 });
 
-export async function api<T>(
+async function request(
   path: string,
-  init: { method?: "GET" | "POST"; body?: unknown } = {},
-): Promise<T> {
+  init: { method?: "GET" | "POST"; body?: unknown },
+): Promise<unknown> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { accept: "application/json" };
   if (method === "POST") {
@@ -100,9 +100,27 @@ export async function api<T>(
       body.outcome,
     );
   }
-  // Tier C (no-unsafe-type-assertion): the contract types are TypeScript-only,
-  // so the response shape is trusted here until runtime schemas exist.
-  return raw as T;
+  return raw;
+}
+
+/** Call the API and validate the response against `schema`; a mismatch fails closed. */
+export async function api<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  init: { method?: "GET" | "POST"; body?: unknown } = {},
+): Promise<z.output<S>> {
+  const parsed = schema.safeParse(await request(path, init));
+  if (!parsed.success)
+    throw new ApiError(502, "invalid_response", "Unexpected server response");
+  return parsed.data;
+}
+
+/** POST (or GET) where the response body is not used. */
+export async function send(
+  path: string,
+  init: { method?: "GET" | "POST"; body?: unknown } = {},
+): Promise<void> {
+  await request(path, init);
 }
 
 export async function signOut(): Promise<void> {

@@ -3,13 +3,16 @@
  * issues the options and verifies the result (relayed by the BFF).
  */
 import {
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
 
-import { api } from "./api";
+import { api, send } from "./api";
+import {
+  creationOptionsSchema,
+  requestOptionsSchema,
+  stepUpResultSchema,
+} from "./webauthnSchemas";
 
 type StepUpPurpose =
   | "passkey-add"
@@ -23,31 +26,31 @@ export async function assertFor(
   optionsPath: string,
   body: unknown = {},
 ): Promise<unknown> {
-  const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>(
-    optionsPath,
-    { method: "POST", body },
-  );
+  const optionsJSON = await api(optionsPath, requestOptionsSchema, {
+    method: "POST",
+    body,
+  });
   return startAuthentication({ optionsJSON });
 }
 
 /** Step-up assertion, or undefined when no passkey is registered yet. */
 export async function stepUp(purpose: StepUpPurpose): Promise<unknown> {
-  const res = await api<
-    | { required: false }
-    | { required: true; options: PublicKeyCredentialRequestOptionsJSON }
-  >("/step-up/options", { method: "POST", body: { purpose } });
+  const res = await api("/step-up/options", stepUpResultSchema, {
+    method: "POST",
+    body: { purpose },
+  });
   if (!res.required) return undefined;
   return startAuthentication({ optionsJSON: res.options });
 }
 
 export async function registerPasskey(name: string): Promise<void> {
   const assertion = await stepUp("passkey-add");
-  const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>(
-    "/passkeys/options",
-    { method: "POST", body: { assertion } },
-  );
+  const optionsJSON = await api("/passkeys/options", creationOptionsSchema, {
+    method: "POST",
+    body: { assertion },
+  });
   const response = await startRegistration({ optionsJSON });
-  await api("/passkeys", { method: "POST", body: { response, name } });
+  await send("/passkeys", { method: "POST", body: { response, name } });
 }
 
 /** True when a passkey bound to `rpId` can be used on this page's host. */

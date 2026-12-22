@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
-import { api, errorMessage } from "../lib/api";
+import { errorMessage, send } from "../lib/api";
 import {
   AUTO_APPROVE_KEY,
   countdown,
@@ -27,7 +27,7 @@ export function useTurnOff(windowId: string | undefined) {
     setBusy(true);
     setFailure(null);
     try {
-      await api(`/auto-approve/${windowId}/revoke`, { method: "POST" });
+      await send(`/auto-approve/${windowId}/revoke`, { method: "POST" });
       await queryClient.cancelQueries({ queryKey: AUTO_APPROVE_KEY });
       queryClient.setQueryData<AutoApproveState>(AUTO_APPROVE_KEY, (state) =>
         state?.window?.id === windowId ? { ...state, window: null } : state,
