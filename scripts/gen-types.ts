@@ -61,7 +61,7 @@ const body = await compile(root as never, "ApprovalsApiV1", {
   style: { singleQuote: false },
 });
 
-const formatted = await formatTs(body);
+const formatted = body;
 const current = await Bun.file(OUT)
   .text()
   .catch(() => "");
@@ -86,15 +86,4 @@ if (check) {
   }
   await Bun.write(OUT, formatted);
   console.log(`wrote ${OUT.pathname}`);
-}
-
-async function formatTs(source: string): Promise<string> {
-  const proc = Bun.spawn(
-    ["bunx", "biome", "format", "--stdin-file-path=src/gen/api.gen.ts"],
-    { stdin: new Blob([source]), stdout: "pipe", stderr: "pipe" },
-  );
-  const out = await new Response(proc.stdout).text();
-  if ((await proc.exited) !== 0)
-    throw new Error(await new Response(proc.stderr).text());
-  return out;
 }
