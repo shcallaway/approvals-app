@@ -65,11 +65,16 @@ export function Servers() {
 /** Add a rule for a server that has none yet. */
 export function NewServerRule() {
   const { servers, isPending, isError, refetch } = useServers();
-  const choices = servers.filter((s) => s.policy === undefined).map((s) => s.slug);
+  const choices = servers
+    .filter((s) => s.policy === undefined)
+    .map((s) => s.slug);
+  let status: "loading" | "error" | "ready" = "ready";
+  if (isPending) status = "loading";
+  else if (isError) status = "error";
   return (
     <SettingsPage
       title="Add server rule"
-      status={isPending ? "loading" : isError ? "error" : "ready"}
+      status={status}
       error="Servers couldn’t be loaded."
       onRetry={refetch}
     >

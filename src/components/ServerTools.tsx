@@ -172,7 +172,6 @@ export function ServerTools({ slug }: { slug: string }) {
         <AlertActions>
           <Button
             type="button"
-            size="sm"
             variant="outline"
             onClick={() => {
               void server.refetch();

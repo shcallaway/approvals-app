@@ -208,12 +208,14 @@ function withoutPins(policy: ApprovalPolicy) {
   );
 }
 
+const NO_CHOICES: string[] = [];
+
 /** The one policy form for a server: what is gated, how it is approved, tool rules. */
 export function PolicyForm({
   slug,
   exists,
   initial,
-  choices = [],
+  choices = NO_CHOICES,
 }: {
   /** The server; null on the add page, which asks which server. */
   slug: string | null;
@@ -342,18 +344,18 @@ export function PolicyForm({
       </Field>
       {policy.strength === "any" && (
         <Field label="Allow approving from Discord">
-            <Checkbox
-              checked={discord}
-              onCheckedChange={(on) => {
-                setPolicy({
-                  methods:
-                    on === true
-                      ? methods.filter((m) => m !== "no-discord")
-                      : [...methods, "no-discord"],
-                });
-              }}
-            />
-          </Field>
+          <Checkbox
+            checked={discord}
+            onCheckedChange={(on) => {
+              setPolicy({
+                methods:
+                  on === true
+                    ? methods.filter((m) => m !== "no-discord")
+                    : [...methods, "no-discord"],
+              });
+            }}
+          />
+        </Field>
       )}
       <PolicyRules
         rows={state.rows}
