@@ -2,7 +2,7 @@ import {
   ActionMessage,
   Alert,
   AlertDescription,
-  ActionBar,
+  Inline,
   Button,
   EmptyState,
   ResourceList,
@@ -88,7 +88,7 @@ export function Notifications() {
           <Guidance state={browser.state} />
         )}
         {browser.state === "on" && (
-          <ActionBar>
+          <Inline>
             <Button
               variant="outline"
               loading={busy === "test"}
@@ -118,7 +118,7 @@ export function Notifications() {
             >
               Turn off
             </Button>
-          </ActionBar>
+          </Inline>
         )}
         <ActionMessage tone="notice">{note}</ActionMessage>
         <ActionMessage tone="error">{error}</ActionMessage>
