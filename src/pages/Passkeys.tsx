@@ -1,4 +1,3 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionMessage,
   Badge,
@@ -22,8 +21,10 @@ import {
   SettingsSection,
   StatusLine,
 } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { Passkey, PasskeyList } from "../gen/api";
+
+import type { Passkey, PasskeyList } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import { absolute, relative } from "../lib/format";
 import { registerPasskey, stepUp, usableHere } from "../lib/passkey";

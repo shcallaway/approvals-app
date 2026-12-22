@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   ActionMessage,
   Alert,
@@ -16,7 +15,9 @@ import {
   SettingsPage,
   SettingsSection,
 } from "@shcallaway/gui";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+
 import { errorMessage } from "../lib/api";
 import {
   disablePush,

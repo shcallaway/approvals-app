@@ -1,4 +1,3 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionBar,
   ActionMessage,
@@ -21,9 +20,11 @@ import {
   Textarea,
   Input,
 } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
-import type { ApprovalPolicy, PolicyList } from "../gen/api";
+
+import type { ApprovalPolicy, PolicyList } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";

@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ActionMessage,
   Badge,
@@ -15,9 +14,11 @@ import {
   ListRowTitle,
   SectionHeader,
 } from "@shcallaway/gui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { PinSetResult } from "../gen/api";
+
+import type { PinSetResult } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";

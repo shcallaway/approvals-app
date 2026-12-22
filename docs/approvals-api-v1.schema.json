@@ -31,13 +31,7 @@
           ]
         }
       },
-      "required": [
-        "id",
-        "name",
-        "rp_id",
-        "created_at",
-        "last_used_at"
-      ],
+      "required": ["id", "name", "rp_id", "created_at", "last_used_at"],
       "additionalProperties": false
     },
     "PasskeyList": {
@@ -45,19 +39,11 @@
       "properties": {
         "mode": {
           "type": "string",
-          "enum": [
-            "off",
-            "shadow",
-            "enforce"
-          ]
+          "enum": ["off", "shadow", "enforce"]
         },
         "configured_mode": {
           "type": "string",
-          "enum": [
-            "off",
-            "shadow",
-            "enforce"
-          ]
+          "enum": ["off", "shadow", "enforce"]
         },
         "rp_id": {
           "type": "string"
@@ -69,12 +55,7 @@
           }
         }
       },
-      "required": [
-        "mode",
-        "configured_mode",
-        "rp_id",
-        "passkeys"
-      ],
+      "required": ["mode", "configured_mode", "rp_id", "passkeys"],
       "additionalProperties": false
     },
     "PolicyList": {
@@ -92,17 +73,12 @@
                 "$ref": "#/$defs/ApprovalPolicy"
               }
             },
-            "required": [
-              "slug",
-              "policy"
-            ],
+            "required": ["slug", "policy"],
             "additionalProperties": false
           }
         }
       },
-      "required": [
-        "policies"
-      ],
+      "required": ["policies"],
       "additionalProperties": false
     },
     "ApprovalPolicy": {
@@ -111,11 +87,7 @@
         "default": {
           "default": "none",
           "type": "string",
-          "enum": [
-            "none",
-            "writes",
-            "all"
-          ]
+          "enum": ["none", "writes", "all"]
         },
         "tools": {
           "default": {},
@@ -130,11 +102,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "never",
-                  "always",
-                  "writes"
-                ]
+                "enum": ["never", "always", "writes"]
               },
               {
                 "type": "object",
@@ -145,10 +113,7 @@
                         "anyOf": [
                           {
                             "type": "string",
-                            "enum": [
-                              "new_recipient",
-                              "outside_owner"
-                            ]
+                            "enum": ["new_recipient", "outside_owner"]
                           },
                           {
                             "type": "object",
@@ -192,22 +157,15 @@
                                         }
                                       }
                                     },
-                                    "required": [
-                                      "operation",
-                                      "args"
-                                    ],
+                                    "required": ["operation", "args"],
                                     "additionalProperties": false
                                   }
                                 },
-                                "required": [
-                                  "keys"
-                                ],
+                                "required": ["keys"],
                                 "additionalProperties": false
                               }
                             },
-                            "required": [
-                              "new_recipient"
-                            ],
+                            "required": ["new_recipient"],
                             "additionalProperties": false
                           },
                           {
@@ -219,11 +177,7 @@
                                 "maxLength": 200
                               },
                               "equals": {
-                                "type": [
-                                  "string",
-                                  "number",
-                                  "boolean"
-                                ]
+                                "type": ["string", "number", "boolean"]
                               },
                               "matches": {
                                 "type": "string",
@@ -233,11 +187,7 @@
                                 "maxItems": 100,
                                 "type": "array",
                                 "items": {
-                                  "type": [
-                                    "string",
-                                    "number",
-                                    "boolean"
-                                  ]
+                                  "type": ["string", "number", "boolean"]
                                 }
                               },
                               "not_in": {
@@ -260,9 +210,7 @@
                                 }
                               }
                             },
-                            "required": [
-                              "arg"
-                            ],
+                            "required": ["arg"],
                             "additionalProperties": false
                           }
                         ]
@@ -289,11 +237,7 @@
                                       "maxLength": 200
                                     },
                                     "equals": {
-                                      "type": [
-                                        "string",
-                                        "number",
-                                        "boolean"
-                                      ]
+                                      "type": ["string", "number", "boolean"]
                                     },
                                     "matches": {
                                       "type": "string",
@@ -303,11 +247,7 @@
                                       "maxItems": 100,
                                       "type": "array",
                                       "items": {
-                                        "type": [
-                                          "string",
-                                          "number",
-                                          "boolean"
-                                        ]
+                                        "type": ["string", "number", "boolean"]
                                       }
                                     },
                                     "not_in": {
@@ -330,18 +270,14 @@
                                       }
                                     }
                                   },
-                                  "required": [
-                                    "arg"
-                                  ],
+                                  "required": ["arg"],
                                   "additionalProperties": false
                                 }
                               ]
                             }
                           }
                         },
-                        "required": [
-                          "any"
-                        ],
+                        "required": ["any"],
                         "additionalProperties": false
                       },
                       {
@@ -357,10 +293,7 @@
                                   "anyOf": [
                                     {
                                       "type": "string",
-                                      "enum": [
-                                        "new_recipient",
-                                        "outside_owner"
-                                      ]
+                                      "enum": ["new_recipient", "outside_owner"]
                                     },
                                     {
                                       "type": "object",
@@ -404,22 +337,15 @@
                                                   }
                                                 }
                                               },
-                                              "required": [
-                                                "operation",
-                                                "args"
-                                              ],
+                                              "required": ["operation", "args"],
                                               "additionalProperties": false
                                             }
                                           },
-                                          "required": [
-                                            "keys"
-                                          ],
+                                          "required": ["keys"],
                                           "additionalProperties": false
                                         }
                                       },
-                                      "required": [
-                                        "new_recipient"
-                                      ],
+                                      "required": ["new_recipient"],
                                       "additionalProperties": false
                                     },
                                     {
@@ -472,9 +398,7 @@
                                           }
                                         }
                                       },
-                                      "required": [
-                                        "arg"
-                                      ],
+                                      "required": ["arg"],
                                       "additionalProperties": false
                                     }
                                   ]
@@ -542,45 +466,34 @@
                                                 }
                                               }
                                             },
-                                            "required": [
-                                              "arg"
-                                            ],
+                                            "required": ["arg"],
                                             "additionalProperties": false
                                           }
                                         ]
                                       }
                                     }
                                   },
-                                  "required": [
-                                    "any"
-                                  ],
+                                  "required": ["any"],
                                   "additionalProperties": false
                                 }
                               ]
                             }
                           }
                         },
-                        "required": [
-                          "all"
-                        ],
+                        "required": ["all"],
                         "additionalProperties": false
                       }
                     ]
                   }
                 },
-                "required": [
-                  "when"
-                ],
+                "required": ["when"],
                 "additionalProperties": false
               }
             ]
           }
         },
         "methods": {
-          "default": [
-            "web",
-            "discord"
-          ],
+          "default": ["web", "discord"],
           "maxItems": 10,
           "type": "array",
           "items": {
@@ -592,10 +505,7 @@
         "strength": {
           "default": "any",
           "type": "string",
-          "enum": [
-            "any",
-            "strong"
-          ]
+          "enum": ["any", "strong"]
         },
         "pinned": {
           "default": [],
@@ -613,13 +523,7 @@
           "pattern": "^\\d+(s|m|h)$"
         }
       },
-      "required": [
-        "default",
-        "tools",
-        "methods",
-        "strength",
-        "pinned"
-      ],
+      "required": ["default", "tools", "methods", "strength", "pinned"],
       "additionalProperties": false
     },
     "StepUpOptions": {
@@ -636,9 +540,7 @@
           ]
         }
       },
-      "required": [
-        "purpose"
-      ],
+      "required": ["purpose"],
       "additionalProperties": false
     },
     "PasskeyRegister": {
@@ -652,9 +554,7 @@
           "maxLength": 80
         }
       },
-      "required": [
-        "response"
-      ],
+      "required": ["response"],
       "additionalProperties": false
     },
     "PolicySet": {
@@ -674,9 +574,7 @@
           "description": "WebAuthn AuthenticationResponseJSON"
         }
       },
-      "required": [
-        "policy"
-      ],
+      "required": ["policy"],
       "additionalProperties": false
     },
     "PushVapidKey": {
@@ -686,16 +584,10 @@
           "type": "boolean"
         },
         "public_key": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         }
       },
-      "required": [
-        "enabled",
-        "public_key"
-      ],
+      "required": ["enabled", "public_key"],
       "additionalProperties": false
     },
     "PushDevices": {
@@ -718,18 +610,12 @@
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               }
             },
-            "required": [
-              "fingerprint",
-              "label",
-              "created_at"
-            ],
+            "required": ["fingerprint", "label", "created_at"],
             "additionalProperties": false
           }
         }
       },
-      "required": [
-        "devices"
-      ],
+      "required": ["devices"],
       "additionalProperties": false
     },
     "PushSubscribe": {
@@ -759,17 +645,11 @@
               "maxLength": 256
             }
           },
-          "required": [
-            "p256dh",
-            "auth"
-          ],
+          "required": ["p256dh", "auth"],
           "additionalProperties": false
         }
       },
-      "required": [
-        "endpoint",
-        "keys"
-      ],
+      "required": ["endpoint", "keys"],
       "additionalProperties": false
     },
     "PushUnsubscribe": {
@@ -781,9 +661,7 @@
           "format": "uri"
         }
       },
-      "required": [
-        "endpoint"
-      ],
+      "required": ["endpoint"],
       "additionalProperties": false
     },
     "PushTest": {
@@ -825,9 +703,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "ok"
-      ],
+      "required": ["ok"],
       "additionalProperties": false
     },
     "AutoApproveCreate": {
@@ -836,10 +712,7 @@
         "kind": {
           "default": "all",
           "type": "string",
-          "enum": [
-            "ai",
-            "all"
-          ]
+          "enum": ["ai", "all"]
         },
         "servers": {
           "maxItems": 100,
@@ -863,9 +736,7 @@
                 }
               }
             },
-            "required": [
-              "slug"
-            ],
+            "required": ["slug"],
             "additionalProperties": false
           }
         },
@@ -889,11 +760,7 @@
           "description": "WebAuthn AuthenticationResponseJSON"
         }
       },
-      "required": [
-        "kind",
-        "servers",
-        "duration_seconds"
-      ],
+      "required": ["kind", "servers", "duration_seconds"],
       "additionalProperties": false
     },
     "AutoApproveWindow": {
@@ -904,10 +771,7 @@
         },
         "kind": {
           "type": "string",
-          "enum": [
-            "ai",
-            "all"
-          ]
+          "enum": ["ai", "all"]
         },
         "servers": {
           "type": "array",
@@ -930,9 +794,7 @@
                 }
               }
             },
-            "required": [
-              "slug"
-            ],
+            "required": ["slug"],
             "additionalProperties": false
           }
         },
@@ -967,10 +829,7 @@
           "type": "string"
         },
         "reason": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         },
         "calls": {
           "type": "integer",
@@ -1020,10 +879,7 @@
           "description": "ISO 8601 timestamp"
         },
         "judge_reason": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         }
       },
       "required": [
@@ -1068,10 +924,7 @@
                 "type": "string"
               },
               "window_id": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "requested_by": {
                 "type": "string"
@@ -1106,24 +959,13 @@
                       "type": "string"
                     },
                     "note": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "type": ["string", "null"]
                     },
                     "reason": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "type": ["string", "null"]
                     }
                   },
-                  "required": [
-                    "index",
-                    "operation",
-                    "note",
-                    "reason"
-                  ],
+                  "required": ["index", "operation", "note", "reason"],
                   "additionalProperties": false
                 }
               }
@@ -1196,10 +1038,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "ok",
-        "calls"
-      ],
+      "required": ["ok", "calls"],
       "additionalProperties": false
     },
     "PinRule": {
@@ -1210,10 +1049,7 @@
         },
         "kind": {
           "type": "string",
-          "enum": [
-            "exact",
-            "glob"
-          ]
+          "enum": ["exact", "glob"]
         },
         "matches": {
           "anyOf": [
@@ -1228,11 +1064,7 @@
           ]
         }
       },
-      "required": [
-        "pattern",
-        "kind",
-        "matches"
-      ],
+      "required": ["pattern", "kind", "matches"],
       "additionalProperties": false
     },
     "PinsServer": {
@@ -1275,13 +1107,7 @@
           ]
         }
       },
-      "required": [
-        "slug",
-        "strong",
-        "rules",
-        "tool_count",
-        "pinned_count"
-      ],
+      "required": ["slug", "strong", "rules", "tool_count", "pinned_count"],
       "additionalProperties": false
     },
     "PinsList": {
@@ -1294,9 +1120,7 @@
           }
         }
       },
-      "required": [
-        "servers"
-      ],
+      "required": ["servers"],
       "additionalProperties": false
     },
     "PinTool": {
@@ -1306,27 +1130,17 @@
           "type": "string"
         },
         "title": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         },
         "description": {
           "type": "string"
         },
         "read_only": {
-          "type": [
-            "boolean",
-            "null"
-          ]
+          "type": ["boolean", "null"]
         },
         "held": {
           "type": "string",
-          "enum": [
-            "always",
-            "sometimes",
-            "never"
-          ]
+          "enum": ["always", "sometimes", "never"]
         },
         "pinned": {
           "type": "boolean"
@@ -1341,16 +1155,10 @@
               },
               "kind": {
                 "type": "string",
-                "enum": [
-                  "exact",
-                  "glob"
-                ]
+                "enum": ["exact", "glob"]
               }
             },
-            "required": [
-              "pattern",
-              "kind"
-            ],
+            "required": ["pattern", "kind"],
             "additionalProperties": false
           }
         }
@@ -1407,11 +1215,7 @@
         },
         "tools_status": {
           "type": "string",
-          "enum": [
-            "ok",
-            "unavailable",
-            "query_first"
-          ]
+          "enum": ["ok", "unavailable", "query_first"]
         },
         "tools": {
           "type": "array",
@@ -1457,11 +1261,7 @@
         },
         "assertion": {}
       },
-      "required": [
-        "server",
-        "tool",
-        "pinned"
-      ],
+      "required": ["server", "tool", "pinned"],
       "additionalProperties": false
     },
     "PinSetResult": {
@@ -1541,18 +1341,12 @@
                 ]
               }
             },
-            "required": [
-              "pattern",
-              "matches"
-            ],
+            "required": ["pattern", "matches"],
             "additionalProperties": false
           }
         }
       },
-      "required": [
-        "error",
-        "patterns"
-      ],
+      "required": ["error", "patterns"],
       "additionalProperties": false
     }
   }

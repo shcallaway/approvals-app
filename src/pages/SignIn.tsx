@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import { ActionMessage, AuthScreen, Button } from "@shcallaway/gui";
 import { InboxIcon } from "lucide-react";
+import { useState } from "react";
+import { useLocation } from "react-router-dom";
+
 import { signInUrl } from "../lib/api";
 
 const ERRORS: Record<string, string> = {

@@ -1,6 +1,8 @@
 /* Approvals service worker: Web Push only (no caching, so deploys are never stale). */
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (event) =>
+  event.waitUntil(self.clients.claim()),
+);
 
 self.addEventListener("push", (event) => {
   let data = {};
@@ -31,13 +33,18 @@ self.addEventListener("notificationclick", (event) => {
   }
   event.waitUntil(
     (async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
       const exact = windows.find((client) => client.url === target);
       if (exact) {
         await exact.focus();
         return;
       }
-      const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+      const open = windows.find(
+        (client) => new URL(client.url).origin === self.location.origin,
+      );
       if (open) {
         try {
           const navigated = await open.navigate(target);

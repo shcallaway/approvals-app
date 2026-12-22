@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { PasskeyList } from "../gen/api";
+
+import type { PasskeyList } from "../gen/api.gen";
 import { api } from "./api";
 
 /** Registered passkeys and the gateway's approval mode (shared cache key). */

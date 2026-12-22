@@ -3,7 +3,6 @@ import type {
   ApprovalBatchItem,
   DecisionResult,
 } from "@shcallaway/approvals-protocol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionBar,
   ActionMessage,
@@ -23,10 +22,13 @@ import {
   TextLink,
   useAction,
 } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
+
 import { ApiError, api, errorMessage } from "../lib/api";
 import { absolute, plural, relative, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";

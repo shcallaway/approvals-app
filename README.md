@@ -39,11 +39,11 @@ The React app talks to a backend on the same origin, which handles sign-in and c
 
 ## Configuration
 
-| Variable | Purpose |
-| --- | --- |
-| `APP_ORIGIN`, `GATEWAY_ORIGIN` | Browser-facing app origin and approvals server identity origin |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | OpenID Connect registration |
-| `SESSION_COOKIE_KEY` | Dedicated 32-byte cookie encryption key, encoded as hex |
+| Variable                                              | Purpose                                                        |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| `APP_ORIGIN`, `GATEWAY_ORIGIN`                        | Browser-facing app origin and approvals server identity origin |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | OpenID Connect registration                                    |
+| `SESSION_COOKIE_KEY`                                  | Dedicated 32-byte cookie encryption key, encoded as hex        |
 
 See the [setup and hosting guide](docs/setup.md) for the full environment table, callback registration and deployment commands. Bundled fonts have separate [license notices](public/licenses/).
 

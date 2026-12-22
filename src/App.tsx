@@ -1,6 +1,6 @@
 import type { ApprovalList } from "@shcallaway/approvals-protocol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell, type AppShellCrumb, LoadingState } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BellIcon,
   FingerprintIcon,
@@ -19,6 +19,7 @@ import {
   useLocation,
   Outlet,
 } from "react-router-dom";
+
 import {
   api,
   setUnauthenticatedHandler,
@@ -26,8 +27,8 @@ import {
   signOut,
   useSession,
 } from "./lib/api";
-import { AutoApprove } from "./pages/AutoApprove";
 import { AlwaysAsk, AlwaysAskServer } from "./pages/AlwaysAsk";
+import { AutoApprove } from "./pages/AutoApprove";
 import { BatchDetail } from "./pages/BatchDetail";
 import { Inbox } from "./pages/Inbox";
 import { Notifications } from "./pages/Notifications";

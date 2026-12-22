@@ -1,7 +1,8 @@
 import { AlertDescription, AlertTitle } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { AutoApproveState, AutoApproveWindow } from "../gen/api";
+
+import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import {
   AUTO_APPROVE_KEY,

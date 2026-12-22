@@ -9,6 +9,7 @@
  * env (server/config.ts).
  */
 import { join, normalize, resolve, sep } from "node:path";
+
 import handler from "./handler";
 import { securityHeaders, staticFileHeaders } from "./security";
 

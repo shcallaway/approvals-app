@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ActionBar,
   ActionMessage,
@@ -15,12 +14,15 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@shcallaway/gui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+
 import { LiveWindowStatus, useTurnOff } from "@/components/AutoApprove";
 import { PasskeyNotice } from "@/components/PasskeyNotice";
 import { ServerPicker } from "@/components/ServerPicker";
-import type { AutoApproveState, AutoApproveWindow } from "../gen/api";
+
+import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import {
   AUTO_APPROVE_KEY,

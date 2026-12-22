@@ -1,5 +1,5 @@
 /** Web Push uses one subscription per browser profile and app origin. */
-import type { PushDevices, PushResult, PushVapidKey } from "../gen/api";
+import type { PushDevices, PushResult, PushVapidKey } from "../gen/api.gen";
 import { api } from "./api";
 
 const isStandalone = () =>

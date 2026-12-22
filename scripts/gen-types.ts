@@ -1,7 +1,7 @@
 /** Generate types from the vendored contract, or explicitly refresh it from a backend. */
 import { compile } from "json-schema-to-typescript";
 
-const OUT = new URL("../src/gen/api.ts", import.meta.url);
+const OUT = new URL("../src/gen/api.gen.ts", import.meta.url);
 const SNAPSHOT = new URL(
   "../docs/approvals-api-v1.schema.json",
   import.meta.url,
@@ -68,7 +68,7 @@ const current = await Bun.file(OUT)
 if (check) {
   if (current !== formatted) {
     console.error(
-      "src/gen/api.ts is out of date with the selected contract. Run `bun run gen:types` and commit.",
+      "src/gen/api.gen.ts is out of date with the selected contract. Run `bun run gen:types` and commit.",
     );
     process.exit(1);
   }
@@ -90,7 +90,7 @@ if (check) {
 
 async function formatTs(source: string): Promise<string> {
   const proc = Bun.spawn(
-    ["bunx", "biome", "format", "--stdin-file-path=src/gen/api.ts"],
+    ["bunx", "biome", "format", "--stdin-file-path=src/gen/api.gen.ts"],
     { stdin: new Blob([source]), stdout: "pipe", stderr: "pipe" },
   );
   const out = await new Response(proc.stdout).text();

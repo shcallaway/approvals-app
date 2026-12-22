@@ -4,6 +4,7 @@
  * bound to the Approvals API resource (RFC 8707).
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
+
 import { type Config, redirectUri } from "./config";
 
 interface Discovery {
