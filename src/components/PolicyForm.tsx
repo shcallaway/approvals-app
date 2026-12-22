@@ -5,35 +5,30 @@ import {
   Disclosure,
   DisclosureContent,
   DisclosureTrigger,
-  EmptyState,
   Facts,
   Field,
   FormActions,
-  FormPage,
   Input,
   isUserCancel,
   Label,
-  ListPage,
-  Page,
   Select,
   Textarea,
 } from "@shcallaway/gui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { z } from "zod";
 
-import { ApprovalPolicySchema, PolicyListSchema } from "../gen/schemas.gen";
-import { api, errorMessage, send } from "../lib/api";
-import { plural } from "../lib/format";
+import { ApprovalPolicySchema } from "../gen/schemas.gen";
+import { errorMessage, send } from "../lib/api";
 import { stepUp } from "../lib/passkey";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-type ApprovalPolicy = z.output<typeof ApprovalPolicySchema>;
+export type ApprovalPolicy = z.output<typeof ApprovalPolicySchema>;
 type ToolRule = ApprovalPolicy["tools"][string];
 
-const NEW_POLICY: ApprovalPolicy = ApprovalPolicySchema.parse({
+export const NEW_POLICY: ApprovalPolicy = ApprovalPolicySchema.parse({
   default: "writes",
 });
 
@@ -49,18 +44,11 @@ const SIMPLE_RULES: Record<"never" | "always" | "writes", string> = {
   writes: "Asks for writes",
 };
 
-const ASKS: Record<ApprovalPolicy["default"], string> = {
+export const ASKS: Record<ApprovalPolicy["default"], string> = {
   none: "Never asks",
   writes: "Asks for writes",
   all: "Asks for everything",
 };
-
-/** "Asks for writes", "Asks for everything with a passkey". */
-function describe(p: ApprovalPolicy): string {
-  const base = ASKS[p.default];
-  if (p.strength !== "strong" || p.default === "none") return base;
-  return `${base} with a passkey`;
-}
 
 const FORMAT: Array<[string, string]> = [
   [
@@ -197,11 +185,40 @@ function PolicyRules({
   );
 }
 
-function Editor({
+/** Saves (or, with null, removes) one server's policy after a passkey prompt. */
+export async function writePolicy(
+  queryClient: QueryClient,
+  slug: string,
+  body: ApprovalPolicy | null,
+) {
+  const assertion = await stepUp("policy");
+  await send(`/policies/${encodeURIComponent(slug)}`, {
+    method: "POST",
+    body: { policy: body, assertion },
+  });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["policies"] }),
+    queryClient.invalidateQueries({ queryKey: ["pins"] }),
+  ]);
+}
+
+/** The policy as the form edits it: tool pins are edited in the Tools section. */
+function withoutPins(policy: ApprovalPolicy) {
+  return Object.fromEntries(
+    Object.entries(policy).filter(([key]) => key !== "pinned"),
+  );
+}
+
+/** The one policy form for a server: what is gated, how it is approved, tool rules. */
+export function PolicyForm({
   slug,
+  exists,
   initial,
 }: {
+  /** The server; null on the add page, which asks for the name. */
   slug: string | null;
+  /** Whether the server already has a saved policy. */
+  exists: boolean;
   initial: ApprovalPolicy;
 }) {
   const queryClient = useQueryClient();
@@ -213,9 +230,15 @@ function Editor({
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const target = slug ?? name.trim();
-  const policy = toPolicy(state);
+  // Always-ask tools are the policy's `pinned` list. The Tools section edits it,
+  // so a save here keeps whatever is pinned now.
+  const policy: ApprovalPolicy = {
+    ...toPolicy(state),
+    pinned: initial.pinned,
+  };
   const methods = policy.methods;
   const discord = !methods.includes("no-discord");
 
@@ -224,17 +247,15 @@ function Editor({
     setState((s) => ({ ...s, policy: { ...s.policy, ...patch } }));
   }
 
-  async function submit(body: ApprovalPolicy | null) {
+  async function submit() {
     setError(null);
+    setNotice(null);
     setSaving(true);
     try {
-      const assertion = await stepUp("policy");
-      await send(`/policies/${encodeURIComponent(target)}`, {
-        method: "POST",
-        body: { policy: body, assertion },
-      });
-      await queryClient.invalidateQueries({ queryKey: ["policies"] });
-      await navigate("/policies");
+      await writePolicy(queryClient, target, policy);
+      if (slug === null)
+        await navigate(`/servers/${encodeURIComponent(target)}`);
+      else setNotice("Saved.");
     } catch (err) {
       // A dismissed passkey prompt is not an error.
       if (!isUserCancel(err)) setError(errorMessage(err));
@@ -244,6 +265,7 @@ function Editor({
   }
 
   function save() {
+    setNotice(null);
     if (!SLUG.test(target)) {
       setError("Server slug: lowercase letters, digits and dashes.");
       return;
@@ -257,36 +279,17 @@ function Editor({
       setError("Each tool can have only one rule.");
       return;
     }
-    if (slug !== null && JSON.stringify(policy) === JSON.stringify(initial)) {
-      void navigate("/policies");
+    if (exists && JSON.stringify(policy) === JSON.stringify(initial)) {
+      setNotice("Nothing to save.");
       return;
     }
-    void submit(policy);
+    void submit();
   }
 
-  const jsonText = draft?.text ?? JSON.stringify(policy, null, 2);
+  const jsonText = draft?.text ?? JSON.stringify(withoutPins(policy), null, 2);
 
   return (
-    <FormPage
-      title={slug ?? "New policy"}
-      {...(slug === null ? {} : { description: describe(policy) })}
-      {...(slug === null
-        ? {}
-        : {
-            menu: [
-              {
-                label: "Remove policy",
-                onSelect: () => void submit(null),
-                confirm: {
-                  title: `Remove the ${slug} policy?`,
-                  description:
-                    "Calls to this server stop being gated. You'll confirm with a passkey first.",
-                  confirmLabel: "Remove",
-                },
-              },
-            ],
-          })}
-    >
+    <>
       {slug === null && (
         <Field label="Server slug">
           <Input
@@ -386,104 +389,19 @@ function Editor({
         </DisclosureContent>
       </Disclosure>
       <ActionMessage tone="error">{error}</ActionMessage>
+      <ActionMessage tone="notice">{notice}</ActionMessage>
       <FormActions
-        submitLabel={slug === null ? "Add policy" : "Save"}
+        submitLabel={slug === null ? "Add server rule" : "Save"}
         submitting={saving}
         onSubmit={save}
-        onCancel={() => {
-          void navigate("/policies");
-        }}
+        {...(slug === null
+          ? {
+              onCancel: () => {
+                void navigate("/servers");
+              },
+            }
+          : {})}
       />
-    </FormPage>
-  );
-}
-
-function listStatus(
-  total: number,
-  shown: number,
-): "empty" | "no-results" | "ready" {
-  if (total === 0) return "empty";
-  return shown === 0 ? "no-results" : "ready";
-}
-
-function Policies404({ slug }: { slug: string }) {
-  return (
-    <Page title={slug}>
-      <EmptyState title={`No policy for ${slug}.`} />
-    </Page>
-  );
-}
-
-export function Policies() {
-  const { slug: routeSlug } = useParams();
-  const slug = routeSlug ?? "";
-  const isNew = useMatch("/policies/new") !== null;
-  const [query, setQuery] = useState("");
-  const q = useQuery({
-    queryKey: ["policies"],
-    queryFn: () => api("/policies", PolicyListSchema),
-  });
-  if (q.isPending || q.isError)
-    return (
-      <Page
-        title="Policies"
-        status={q.isPending ? "loading" : "error"}
-        error="Policies couldn’t be loaded."
-        onRetry={() => void q.refetch()}
-      />
-    );
-  const policies = q.data.policies.toSorted((a, b) =>
-    a.slug.localeCompare(b.slug),
-  );
-  const current =
-    slug === "" ? undefined : policies.find((p) => p.slug === slug);
-
-  if (isNew) return <Editor slug={null} initial={NEW_POLICY} />;
-
-  if (slug !== "")
-    return current === undefined ? (
-      <Policies404 slug={slug} />
-    ) : (
-      <Editor slug={slug} initial={current.policy} />
-    );
-
-  const term = query.trim().toLowerCase();
-  const shown =
-    term === "" ? policies : policies.filter((p) => p.slug.includes(term));
-  return (
-    <ListPage
-      title="Policies"
-      action={
-        <Button asChild>
-          <Link to="/policies/new">New policy</Link>
-        </Button>
-      }
-      {...(policies.length > 0
-        ? {
-            search: {
-              value: query,
-              onChange: setQuery,
-              placeholder: "Search policies",
-            },
-          }
-        : {})}
-      status={listStatus(policies.length, shown.length)}
-      empty={{ title: "No policies" }}
-      onClearFilters={() => {
-        setQuery("");
-      }}
-      linkAs={Link}
-      aria-label="Policies"
-      items={shown.map(({ slug: s, policy }) => {
-        const rules = Object.keys(policy.tools).length;
-        return {
-          id: s,
-          title: s,
-          description: describe(policy),
-          ...(rules > 0 ? { meta: [plural(rules, "tool rule")] } : {}),
-          to: `/policies/${encodeURIComponent(s)}`,
-        };
-      })}
-    />
+    </>
   );
 }

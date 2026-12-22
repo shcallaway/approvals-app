@@ -4,17 +4,16 @@ import {
   Field,
   FormActions,
   isUserCancel,
-  Page,
+  LoadingState,
   Select,
   SettingsSection,
-  StatusLine,
   TextLink,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
-import { LiveWindowStatus, useTurnOff } from "@/components/AutoApprove";
+import { useTurnOff } from "@/components/AutoApprove";
 import { PasskeyNotice } from "@/components/PasskeyNotice";
 import { ServerPicker } from "@/components/ServerPicker";
 
@@ -27,7 +26,7 @@ import {
   MODE_TITLES,
   type Mode,
   recentServers,
-  useLiveMode,
+  type useLiveMode,
   useRecentRequests,
   type WindowKind,
 } from "../lib/autoApprove";
@@ -46,39 +45,102 @@ const MODES: ReadonlyArray<{ mode: Mode; description: string }> = [
   },
 ];
 
-/** Pick how gated calls are decided: Manual, AI review, or Everything. */
-export function AutoApprove() {
-  const live = useLiveMode();
+/** How gated calls are decided: Manual, AI review, or Everything. Global, not per server. */
+export function ModeSection({
+  live,
+}: {
+  live: ReturnType<typeof useLiveMode>;
+}) {
   const { query } = live;
+  const { hash } = useLocation();
+  const loaded = query.data !== undefined;
+  // Old /auto-approve links land here as /#mode.
+  useEffect(() => {
+    if (hash === "#mode" && loaded)
+      document.getElementById("mode")?.scrollIntoView();
+  }, [hash, loaded]);
   return (
-    <Page
+    <SettingsSection
+      id="mode"
       title="Approval mode"
       description={
         <>
-          Always asks you: Face ID actions and tools in{" "}
+          Always asks you: Face ID actions and tools set to always ask on a{" "}
           <TextLink asChild>
-            <Link to="/always-ask">Always ask me</Link>
+            <Link to="/servers">server</Link>
           </TextLink>
           .
         </>
       }
-      status={loadStatus(query)}
-      error="Approval mode couldn’t be loaded."
-      onRetry={() => void query.refetch()}
     >
+      {query.isPending && <LoadingState />}
+      {query.isError && (
+        <ActionMessage tone="error">
+          Approval mode couldn’t be loaded.
+        </ActionMessage>
+      )}
       {query.data !== undefined && (
         <ModePicker state={query.data} window={live.window} />
       )}
-    </Page>
+    </SettingsSection>
   );
 }
 
-function loadStatus(q: {
-  isPending: boolean;
-  isError: boolean;
-}): "loading" | "error" | "ready" {
-  if (q.isPending) return "loading";
-  return q.isError ? "error" : "ready";
+function ServerScope({
+  kind,
+  disabled,
+  listed,
+  servers,
+  recent,
+  chosen,
+  onScope,
+  onPick,
+}: {
+  kind: WindowKind;
+  disabled: boolean;
+  listed: boolean;
+  servers: string[];
+  recent: string[];
+  chosen: ReadonlySet<string>;
+  onScope: (value: "all" | "selected") => void;
+  onPick: (next: Set<string>) => void;
+}) {
+  return (
+    <>
+      <Field label="Servers">
+        <ChoiceGroup
+          aria-label="Server scope"
+          value={listed ? "selected" : "all"}
+          disabled={disabled}
+          onValueChange={(value) => {
+            onScope(value === "selected" ? "selected" : "all");
+          }}
+          options={[
+            {
+              value: "all",
+              label: "All servers",
+              description: "Including ones added later.",
+            },
+            { value: "selected", label: "Only these servers" },
+          ]}
+        />
+      </Field>
+      {listed &&
+        (servers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No servers are available to select.
+          </p>
+        ) : (
+          <ServerPicker
+            key={kind}
+            servers={servers}
+            recent={recent}
+            picked={chosen}
+            onChange={onPick}
+          />
+        ))}
+    </>
+  );
 }
 
 function ModePicker({
@@ -130,11 +192,7 @@ function ModePicker({
         ? d.seconds === state.last_duration_seconds
         : String(d.seconds) === durationDraft,
     ) ?? DURATIONS[0];
-  const {
-    turnOff,
-    busy: turningOff,
-    error: turnOffError,
-  } = useTurnOff(window?.id);
+  const { busy: turningOff } = useTurnOff(window?.id);
 
   async function turnOn() {
     if (!configuring || needsServers || busy || turningOff || noPasskey) return;
@@ -170,27 +228,29 @@ function ModePicker({
 
   return (
     <>
-      <SettingsSection title="Mode">
-        <ChoiceGroup
-          aria-label="Mode"
-          value={mode}
-          disabled={busy || turningOff}
-          onValueChange={(value) => {
-            const next = MODES.find((m) => m.mode === value);
-            if (next === undefined) return;
-            setError(null);
-            if (next.mode === "manual") setDurationDraft(undefined);
-            setMode(next.mode);
-          }}
-          options={MODES.map((m) => ({
-            value: m.mode,
-            label:
-              liveMode === m.mode
-                ? `${MODE_TITLES[m.mode]} (on now)`
-                : MODE_TITLES[m.mode],
-            description: m.description,
-          }))}
-        />
+      <>
+        <Field label="Mode">
+          <ChoiceGroup
+            aria-label="Mode"
+            value={mode}
+            disabled={busy || turningOff}
+            onValueChange={(value) => {
+              const next = MODES.find((m) => m.mode === value);
+              if (next === undefined) return;
+              setError(null);
+              if (next.mode === "manual") setDurationDraft(undefined);
+              setMode(next.mode);
+            }}
+            options={MODES.map((m) => ({
+              value: m.mode,
+              label:
+                liveMode === m.mode
+                  ? `${MODE_TITLES[m.mode]} (on now)`
+                  : MODE_TITLES[m.mode],
+              description: m.description,
+            }))}
+          />
+        </Field>
         {configuring && (
           <Field label="Duration">
             <Select
@@ -214,65 +274,24 @@ function ModePicker({
             still ask you.
           </p>
         )}
-      </SettingsSection>
-
-      {window !== null && (
-        <>
-          <StatusLine
-            status="ok"
-            actions={[
-              {
-                label: turningOff ? "Turning off…" : "Turn off",
-                disabled: busy || turningOff,
-                onClick: () => void turnOff(),
-              },
-            ]}
-          >
-            <LiveWindowStatus window={window} />
-          </StatusLine>
-          <ActionMessage tone="error">{turnOffError}</ActionMessage>
-        </>
-      )}
+      </>
 
       {configuring && (
         <>
-          <SettingsSection title="Server scope">
-            <ChoiceGroup
-              aria-label="Server scope"
-              value={listed ? "selected" : "all"}
-              disabled={busy || turningOff}
-              onValueChange={(value) => {
-                setScope({
-                  ...scope,
-                  [kind]: value === "selected" ? "selected" : "all",
-                });
-              }}
-              options={[
-                {
-                  value: "all",
-                  label: "All servers",
-                  description: "Including ones added later.",
-                },
-                { value: "selected", label: "Only these servers" },
-              ]}
-            />
-            {listed &&
-              (servers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No servers are available to select.
-                </p>
-              ) : (
-                <ServerPicker
-                  key={kind}
-                  servers={servers}
-                  recent={recentServers(recent.data, state)}
-                  picked={chosen}
-                  onChange={(next) => {
-                    setPicked({ ...picked, [kind]: next });
-                  }}
-                />
-              ))}
-          </SettingsSection>
+          <ServerScope
+            kind={kind}
+            disabled={busy || turningOff}
+            listed={listed}
+            servers={servers}
+            recent={recentServers(recent.data, state)}
+            chosen={chosen}
+            onScope={(value) => {
+              setScope({ ...scope, [kind]: value });
+            }}
+            onPick={(next) => {
+              setPicked({ ...picked, [kind]: next });
+            }}
+          />
 
           {noPasskey && <PasskeyNotice />}
 

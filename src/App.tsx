@@ -1,13 +1,6 @@
 import { AppShell, type AppShellCrumb, LoadingState } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  BellIcon,
-  FingerprintIcon,
-  InboxIcon,
-  ScrollTextIcon,
-  ShieldQuestionIcon,
-  ToggleRightIcon,
-} from "lucide-react";
+import { BellIcon, FingerprintIcon, InboxIcon, ServerIcon } from "lucide-react";
 import { useEffect } from "react";
 import {
   Link,
@@ -16,6 +9,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useParams,
   Outlet,
 } from "react-router-dom";
 
@@ -26,22 +20,18 @@ import {
   useSession,
 } from "./lib/api";
 import { usePending } from "./lib/pending";
-import { AlwaysAsk, AlwaysAskServer } from "./pages/AlwaysAsk";
-import { AutoApprove } from "./pages/AutoApprove";
 import { BatchDetail } from "./pages/BatchDetail";
 import { Inbox } from "./pages/Inbox";
 import { Notifications } from "./pages/Notifications";
 import { Passkeys } from "./pages/Passkeys";
-import { Policies } from "./pages/Policies";
 import { RequestDetail } from "./pages/RequestDetail";
+import { NewServerRule, ServerDetail, Servers } from "./pages/Servers";
 import { SignIn } from "./pages/SignIn";
 
 const NAV = [
   { to: "/", label: "Approvals", icon: <InboxIcon /> },
-  { to: "/auto-approve", label: "Approval mode", icon: <ToggleRightIcon /> },
-  { to: "/always-ask", label: "Always ask me", icon: <ShieldQuestionIcon /> },
+  { to: "/servers", label: "Servers", icon: <ServerIcon /> },
   { to: "/passkeys", label: "Passkeys", icon: <FingerprintIcon /> },
-  { to: "/policies", label: "Policies", icon: <ScrollTextIcon /> },
   { to: "/notifications", label: "Notifications", icon: <BellIcon /> },
 ];
 
@@ -55,7 +45,7 @@ function isActive(to: string, pathname: string) {
 function childCrumb(pathname: string, sectionTo: string): string | null {
   if (pathname.startsWith("/r/")) return "Request";
   if (pathname.startsWith("/b/")) return "Batch";
-  if (pathname === "/policies/new") return "New policy";
+  if (pathname === "/servers/new") return "Add server rule";
   if (pathname !== sectionTo && pathname !== "/")
     return decodeURIComponent(pathname.split("/").pop() ?? "");
   return null;
@@ -128,6 +118,11 @@ function Shell() {
   );
 }
 
+function ServerRedirect() {
+  const { slug = "" } = useParams();
+  return <Navigate to={`/servers/${encodeURIComponent(slug)}`} replace />;
+}
+
 export function App() {
   return (
     <Routes>
@@ -135,14 +130,28 @@ export function App() {
         <Route path="/" element={<Inbox />} />
         <Route path="/r/:id" element={<RequestDetail />} />
         <Route path="/b/:id" element={<BatchDetail />} />
-        <Route path="/auto-approve" element={<AutoApprove />} />
-        <Route path="/always-ask" element={<AlwaysAsk />} />
-        <Route path="/always-ask/:slug" element={<AlwaysAskServer />} />
+        <Route path="/servers" element={<Servers />} />
+        <Route path="/servers/new" element={<NewServerRule />} />
+        <Route path="/servers/:slug" element={<ServerDetail />} />
         <Route path="/passkeys" element={<Passkeys />} />
         <Route path="/notifications" element={<Notifications />} />
-        <Route path="/policies" element={<Policies />} />
-        <Route path="/policies/new" element={<Policies />} />
-        <Route path="/policies/:slug" element={<Policies />} />
+        {/* Old routes, from before Policies, Always ask me and Approval mode became Servers. */}
+        <Route path="/policies" element={<Navigate to="/servers" replace />} />
+        <Route
+          path="/always-ask"
+          element={<Navigate to="/servers" replace />}
+        />
+        <Route
+          path="/policies/new"
+          element={<Navigate to="/servers/new" replace />}
+        />
+        <Route path="/policies/:slug" element={<ServerRedirect />} />
+        <Route path="/always-ask/:slug" element={<ServerRedirect />} />
+        <Route
+          path="/auto-approve"
+          element={<Navigate to="/#mode" replace />}
+        />
+        <Route path="/mode" element={<Navigate to="/#mode" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
