@@ -1,4 +1,4 @@
-import { AlertDescription, AlertTitle } from "@shcallaway/gui";
+import { Timestamp } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -47,44 +47,29 @@ export function useTurnOff(windowId: string | undefined) {
   };
 }
 
-/** Shared status for the mode page and Inbox. Open-ended windows don't tick. */
+/** The sentence for a running window, shown in a StatusLine. Open-ended windows don't tick. */
 export function LiveWindowStatus({ window }: { window: AutoApproveWindow }) {
   const { expires_at: expiry } = window;
   const now = useNow(expiry !== null);
-  const expiresAt = expiry === null ? null : new Date(expiry);
   const left =
-    expiresAt === null ? null : Math.ceil((expiresAt.getTime() - now) / 1000);
-  const nextDay = expiresAt?.toDateString() !== new Date(now).toDateString();
-  const label =
-    expiresAt &&
-    new Intl.DateTimeFormat(undefined, {
-      ...(nextDay ? { weekday: "short" } : {}),
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(expiresAt);
+    expiry === null
+      ? null
+      : Math.ceil((new Date(expiry).getTime() - now) / 1000);
 
   return (
     <>
-      <AlertTitle>
-        {MODE_TITLES[window.kind]} is on until{" "}
-        {expiry === null ? (
-          "you turn it off"
-        ) : (
-          <time dateTime={expiry}>{label}</time>
-        )}
-      </AlertTitle>
-      <AlertDescription>
-        {scopeLabel(window.servers)} ·{" "}
-        {left !== null && (
-          <>
-            <span className="tabular-nums">{countdown(left)}</span> left ·{" "}
-          </>
-        )}
-        {plural(window.calls, "call")} ran
-        {window.kind === "ai" && window.held > 0 && (
-          <> · {window.held} held for you</>
-        )}
-      </AlertDescription>
+      {MODE_TITLES[window.kind]} is on until{" "}
+      {expiry === null ? "you turn it off" : <Timestamp value={expiry} />} ·{" "}
+      {scopeLabel(window.servers)} ·{" "}
+      {left !== null && (
+        <>
+          <span className="tabular-nums">{countdown(left)}</span> left ·{" "}
+        </>
+      )}
+      {plural(window.calls, "call")} ran
+      {window.kind === "ai" && window.held > 0 && (
+        <> · {window.held} held for you</>
+      )}
     </>
   );
 }

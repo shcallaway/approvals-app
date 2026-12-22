@@ -22,6 +22,7 @@ import {
   TabsList,
   TabsTrigger,
   TextLink,
+  Timestamp,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { InboxIcon } from "lucide-react";
@@ -37,7 +38,7 @@ import {
   useNow,
   useRecentRequests,
 } from "../lib/autoApprove";
-import { plural, relative, requestStatus, splitOperation } from "../lib/format";
+import { plural, requestStatus, splitOperation } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 import { usePasskeys } from "../lib/passkeys";
 import { usePending } from "../lib/pending";
@@ -83,9 +84,13 @@ function sourceOf(item: Item) {
 function QueueStatus({
   live,
   error,
+  turningOff,
+  turnOff,
 }: {
   live: ReturnType<typeof useLiveMode>;
   error: string | null;
+  turningOff: boolean;
+  turnOff: () => void;
 }) {
   const { query, window, mode } = live;
   const passkeys = usePasskeys();
@@ -117,7 +122,15 @@ function QueueStatus({
       : Math.ceil((Date.parse(window.expires_at) - now) / 1000);
   return (
     <>
-      <StatusLine status="attention">
+      <StatusLine
+        status="ok"
+        action={{
+          label: turningOff ? "Turning off…" : "Turn off",
+          onClick: () => {
+            if (!turningOff) turnOff();
+          },
+        }}
+      >
         {MODE_TITLES[window.kind]} on
         {left !== null && ` · ${countdown(left)} left`}
       </StatusLine>
@@ -294,20 +307,14 @@ export function Inbox() {
   return (
     <Page
       title="Approvals"
-      {...(live.window === null
-        ? {}
-        : {
-            action: (
-              <Button
-                variant="outline"
-                loading={turningOff}
-                onClick={() => void turnOff()}
-              >
-                Turn off
-              </Button>
-            ),
-          })}
-      meta={<QueueStatus live={live} error={turnOffError} />}
+      meta={
+        <QueueStatus
+          live={live}
+          error={turnOffError}
+          turningOff={turningOff}
+          turnOff={() => void turnOff()}
+        />
+      }
       status={pageStatus(q)}
       error="Approvals couldn’t be loaded."
       onRetry={() => void q.refetch()}
@@ -337,7 +344,12 @@ export function Inbox() {
               )}
             </>
           ),
-          meta: `${sourceOf(item)} · ${item.requested_by} · expires ${relative(item.expires_at)}`,
+          meta: (
+            <>
+              {sourceOf(item)} · {item.requested_by} · expires{" "}
+              <Timestamp value={item.expires_at} />
+            </>
+          ),
           href: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
           blockedReason:
             item.passkey_required && noPasskey ? (

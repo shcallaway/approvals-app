@@ -23,9 +23,10 @@ import {
   StatusLine,
   TextLink,
   useAction,
+  Timestamp,
 } from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ArgsPreview } from "@/components/ArgsPreview";
@@ -34,7 +35,7 @@ import { RequestState } from "@/components/RequestState";
 
 import { ApprovalBatchSchema, DecisionResultSchema } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { absolute, plural, relative } from "../lib/format";
+import { plural } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 const selectable = (b: ApprovalBatch, i: ApprovalBatchItem) =>
@@ -73,7 +74,11 @@ function BatchItem({
       ? `AI review: ${judge.reason}`
       : null,
     item.gated ? item.rule_label : "Runs with the batch",
-    item.ran_at === null ? null : `Ran ${relative(item.ran_at)}`,
+    item.ran_at === null ? null : (
+      <>
+        Ran <Timestamp value={item.ran_at} />
+      </>
+    ),
     item.is_error === true && item.status !== "skipped"
       ? "Returned an error"
       : null,
@@ -86,7 +91,12 @@ function BatchItem({
         <CardDescription>
           {[item.note, ...notes]
             .filter((n) => n !== null && n !== "")
-            .join(" · ")}
+            .map((n, i) => (
+              <Fragment key={typeof n === "string" ? n : "ran"}>
+                {i > 0 && " · "}
+                {n}
+              </Fragment>
+            ))}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -216,13 +226,22 @@ export function BatchDetail() {
           ? batch.requested_by
           : `${batch.requested_by} (${batch.client})`,
     },
-    { label: "Requested", value: absolute(batch.created_at) },
-    pending ? { label: "Expires", value: relative(batch.expires_at) } : null,
+    { label: "Requested", value: <Timestamp value={batch.created_at} /> },
+    pending
+      ? { label: "Expires", value: <Timestamp value={batch.expires_at} /> }
+      : null,
     batch.decided_at === null
       ? null
       : {
           label: "Decided",
-          value: `${absolute(batch.decided_at)}${batch.decision_via === null || batch.decision_via === "" ? "" : ` via ${batch.decision_via}`}`,
+          value: (
+            <>
+              <Timestamp value={batch.decided_at} />
+              {batch.decision_via === null || batch.decision_via === ""
+                ? ""
+                : ` via ${batch.decision_via}`}
+            </>
+          ),
         },
   ].filter((item) => item !== null);
 

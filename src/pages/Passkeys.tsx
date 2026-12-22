@@ -1,11 +1,8 @@
 import {
   ActionMessage,
-  Button,
   EmptyState,
   Field,
-  FormGrid,
-  FormGridActions,
-  FormGridItem,
+  FormActions,
   Input,
   isUserCancel,
   ResourceList,
@@ -19,7 +16,6 @@ import { useState } from "react";
 import type { Passkey, PasskeyList } from "../gen/api.gen";
 import { PasskeyListSchema } from "../gen/schemas.gen";
 import { api, errorMessage, send } from "../lib/api";
-import { absolute, relative } from "../lib/format";
 import { registerPasskey, stepUp, usableHere } from "../lib/passkey";
 
 const MODE: Record<PasskeyList["mode"], string> = {
@@ -102,13 +98,15 @@ export function Passkeys() {
             items={data.passkeys.map((p) => ({
               id: p.id,
               title: p.name,
-              description: `${
-                usableHere(p.rp_id) ? "" : `${p.rp_id} · `
-              }Added ${absolute(p.created_at)}${
-                p.last_used_at === null
-                  ? " · never used"
-                  : ` · used ${relative(p.last_used_at)}`
-              }`,
+              ...(usableHere(p.rp_id)
+                ? {}
+                : { description: `Bound to ${p.rp_id}` }),
+              timestamps: [
+                { label: "Added", at: p.created_at },
+                ...(p.last_used_at === null
+                  ? []
+                  : [{ label: "Last used", at: p.last_used_at }]),
+              ],
               menu: [
                 {
                   label: "Remove",
@@ -131,30 +129,25 @@ export function Passkeys() {
         title="Add a passkey"
         description="You'll confirm on this device."
       >
-        <FormGrid
+        <form
+          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             void add();
           }}
         >
-          <FormGridItem span="compact">
-            <Field label="New passkey name">
-              <Input
-                value={name}
-                maxLength={80}
-                placeholder="iPhone"
-                onChange={(e) => {
-                  setName(e.target.value);
-                }}
-              />
-            </Field>
-          </FormGridItem>
-          <FormGridActions alignFrom="sm">
-            <Button type="submit" loading={adding}>
-              Add passkey
-            </Button>
-          </FormGridActions>
-        </FormGrid>
+          <Field label="New passkey name">
+            <Input
+              value={name}
+              maxLength={80}
+              placeholder="iPhone"
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
+          </Field>
+          <FormActions submitLabel="Add passkey" submitting={adding} />
+        </form>
         <ActionMessage tone="error">{error}</ActionMessage>
       </SettingsSection>
     </SettingsPage>
