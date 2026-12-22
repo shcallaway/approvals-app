@@ -1,19 +1,11 @@
-import { Timestamp } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
+import type { AutoApproveState } from "../gen/api.gen";
 import { errorMessage, send } from "../lib/api";
-import {
-  AUTO_APPROVE_KEY,
-  countdown,
-  MODE_TITLES,
-  scopeLabel,
-  useNow,
-} from "../lib/autoApprove";
-import { plural } from "../lib/format";
+import { AUTO_APPROVE_KEY } from "../lib/autoApprove";
 
-/** Turns a running window off; the Inbox banner and the Auto-approve screen share it. */
+/** Turns a running window off; the Approvals status line and the mode section share it. */
 export function useTurnOff(windowId: string | undefined) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -45,31 +37,4 @@ export function useTurnOff(windowId: string | undefined) {
     busy,
     error: failure !== null && failure.id === windowId ? failure.message : null,
   };
-}
-
-/** The sentence for a running window, shown in a StatusLine. Open-ended windows don't tick. */
-export function LiveWindowStatus({ window }: { window: AutoApproveWindow }) {
-  const { expires_at: expiry } = window;
-  const now = useNow(expiry !== null);
-  const left =
-    expiry === null
-      ? null
-      : Math.ceil((new Date(expiry).getTime() - now) / 1000);
-
-  return (
-    <>
-      {MODE_TITLES[window.kind]} is on until{" "}
-      {expiry === null ? "you turn it off" : <Timestamp value={expiry} />} ·{" "}
-      {scopeLabel(window.servers)} ·{" "}
-      {left !== null && (
-        <>
-          <span className="tabular-nums">{countdown(left)}</span> left ·{" "}
-        </>
-      )}
-      {plural(window.calls, "call")} ran
-      {window.kind === "ai" && window.held > 0 && (
-        <> · {window.held} held for you</>
-      )}
-    </>
-  );
 }

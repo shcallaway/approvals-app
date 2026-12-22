@@ -29,11 +29,13 @@ import { InboxIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useTurnOff } from "../components/AutoApprove";
+import { ModeSection } from "../components/ModeSection";
 import { BulkDecisionResultSchema } from "../gen/schemas.gen";
 import { api } from "../lib/api";
 import {
   countdown,
   MODE_TITLES,
+  scopeLabel,
   useLiveMode,
   useNow,
   useRecentRequests,
@@ -91,11 +93,13 @@ function QueueStatus({
   error,
   turningOff,
   turnOff,
+  changeMode,
 }: {
   live: ReturnType<typeof useLiveMode>;
   error: string | null;
   turningOff: boolean;
   turnOff: () => void;
+  changeMode: () => void;
 }) {
   const { query, window, mode } = live;
   const passkeys = usePasskeys();
@@ -135,9 +139,10 @@ function QueueStatus({
             disabled: turningOff,
             onClick: turnOff,
           },
+          { label: "Change mode", onClick: changeMode },
         ]}
       >
-        {MODE_TITLES[window.kind]} on
+        {MODE_TITLES[window.kind]} on · {scopeLabel(window.servers)}
         {left !== null && ` · ${countdown(left)} left`}
       </StatusLine>
       <ActionMessage tone="error">{error}</ActionMessage>
@@ -313,8 +318,17 @@ export function Inbox() {
     },
   };
 
+  // The mode controls sit at the end of the queue; from History, go back to it first.
+  function changeMode() {
+    if (view === "recent") setParams({}, { replace: true });
+    setTimeout(() => {
+      document.getElementById("mode")?.scrollIntoView({ behavior: "smooth" });
+    }, 50);
+  }
+
   const queueStatus = (
     <QueueStatus
+      changeMode={changeMode}
       live={live}
       error={turnOffError}
       turningOff={turningOff}
@@ -408,6 +422,7 @@ export function Inbox() {
         maxSelection={BULK_CAP}
       />
       <RanOnTheirOwn live={live} />
+      <ModeSection live={live} />
     </Page>
   );
 }
