@@ -127,10 +127,9 @@ export function Notifications() {
             items={devices.map((device) => ({
               id: device.fingerprint,
               title: device.label,
-              description:
-                current === device.fingerprint
-                  ? "This browser"
-                  : "Another device",
+              ...(current === device.fingerprint
+                ? { badge: "This browser" }
+                : {}),
               timestamps: [{ label: "Added", at: device.created_at }],
             }))}
           />

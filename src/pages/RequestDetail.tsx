@@ -40,7 +40,7 @@ function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
     { label: "Requested", value: <Timestamp value={r.created_at} /> },
     pending
       ? { label: "Expires", value: <Timestamp value={r.expires_at} /> }
-      : { label: "Outcome", value: requestStatus(r.status).label },
+      : null,
     {
       label: "Approval",
       value: r.passkey_required ? "Passkey" : "Tap",
@@ -133,7 +133,7 @@ export function RequestDetail() {
   const facts = requestFacts(r, server, pending);
 
   return (
-    <DetailPage title={op} state={requestStatus(r.status).tone} facts={facts}>
+    <DetailPage title={op} state={requestStatus(r.status)} facts={facts}>
       <ArgsPreview value={r.args_preview} />
       {pending && canWeb && (
         <Stack gap="sm">
