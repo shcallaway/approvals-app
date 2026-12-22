@@ -85,7 +85,7 @@ function loadStatus(q: {
 }
 
 /** The running window, with the one action that ends it. */
-function LiveWindowAlert({
+function LiveWindowSummary({
   window,
   busy,
   turningOff,
@@ -256,7 +256,7 @@ function ModePicker({
       </SettingsSection>
 
       {window !== null && (
-        <LiveWindowAlert
+        <LiveWindowSummary
           window={window}
           busy={busy}
           turningOff={turningOff}
