@@ -1,5 +1,9 @@
 import {
   ActionMessage,
+  Alert,
+  AlertActions,
+  AlertTitle,
+  Button,
   ConfirmDialog,
   EmptyState,
   Input,
@@ -159,8 +163,26 @@ export function ServerTools({ slug }: { slug: string }) {
         );
 
   if (server.isPending) return <LoadingState />;
+  if (detail?.tools_status === "query_first")
+    return <EmptyState title={failureMessage(detail.tools_status)} />;
   if (server.isError || detail?.tools_status !== "ok")
-    return <EmptyState title={failureMessage(detail?.tools_status)} />;
+    return (
+      <Alert tone="warning">
+        <AlertTitle>{failureMessage(detail?.tools_status)}</AlertTitle>
+        <AlertActions>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void server.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        </AlertActions>
+      </Alert>
+    );
 
   return (
     <>
