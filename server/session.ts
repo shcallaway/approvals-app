@@ -1,4 +1,6 @@
 /** The session lives entirely in an encrypted, httpOnly cookie (no DB). */
+import { z } from "zod";
+
 import { type Config, config } from "./config";
 import {
   clearCookie,
@@ -8,40 +10,43 @@ import {
   SESSION_MAX_AGE,
   setCookie,
 } from "./cookies";
+import { errorMessage } from "./errors";
 import { refresh, TokenError, type TokenSet } from "./oidc";
 import { seal, unseal } from "./seal";
 
-export interface Session {
-  v: 1;
-  sub: string;
-  email: string | null;
-  name: string | null;
+export const sessionSchema = z.object({
+  v: z.literal(1),
+  sub: z.string(),
+  email: z.string().nullable(),
+  name: z.string().nullable(),
   /** Resource-bound access token for the gateway (JWT, ~15 min). */
-  at: string;
+  at: z.string(),
   /** Access token expiry, epoch seconds. */
-  atExp: number;
-  rt: string | null;
+  atExp: z.number(),
+  rt: z.string().nullable(),
   /** CSRF token the SPA echoes in x-csrf-token on every POST. */
-  csrf: string;
+  csrf: z.string(),
   /** Sign-in time, epoch seconds; sessions end after SESSION_ABSOLUTE_MAX_AGE. */
-  iat: number;
+  iat: z.number(),
   /**
    * Last token renewal, epoch seconds (sliding window: an idle session ends
    * after SESSION_MAX_AGE). Cookies from before this field fall back to iat.
    */
-  seen?: number;
-}
+  seen: z.number().optional(),
+});
+export type Session = z.infer<typeof sessionSchema>;
 
 const now = () => Math.floor(Date.now() / 1000);
 
 export async function readSession(req: Request): Promise<Session | null> {
   const c = config();
-  const s = await unseal<Session>(
+  const s = await unseal(
     c.cookieKey,
     SESSION_COOKIE,
     readCookie(req, SESSION_COOKIE),
+    sessionSchema,
   );
-  if (s?.v !== 1 || now() > expiresAt(s)) return null;
+  if (!s || now() > expiresAt(s)) return null;
   return s;
 }
 
@@ -107,7 +112,7 @@ export async function ensureFresh(
       console.warn("[bff] session ended: refresh rejected", err.message);
       return null;
     }
-    console.warn("[bff] refresh unavailable", (err as Error).message);
+    console.warn("[bff] refresh unavailable", errorMessage(err));
     throw new UnavailableError();
   }
 }

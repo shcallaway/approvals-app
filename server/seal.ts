@@ -4,6 +4,8 @@
  * additional data so a sealed value can't be replayed under another cookie.
  */
 
+import type { z } from "zod";
+
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const keys = new Map<string, Promise<CryptoKey>>();
@@ -61,6 +63,7 @@ export async function unseal<T>(
   hexKey: string,
   name: string,
   sealed: string | undefined,
+  schema: z.ZodType<T>,
 ): Promise<T | null> {
   if (!sealed) return null;
   try {
@@ -74,7 +77,8 @@ export async function unseal<T>(
       await key(hexKey),
       raw.slice(12),
     );
-    return JSON.parse(dec.decode(pt)) as T;
+    const parsed = schema.safeParse(JSON.parse(dec.decode(pt)));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

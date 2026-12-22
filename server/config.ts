@@ -30,7 +30,8 @@ export const LEGACY_CALLBACK_PATH = "/api/auth/callback/sherwood";
 type CallbackPath = typeof CALLBACK_PATH | typeof LEGACY_CALLBACK_PATH;
 
 export function signInLabel(): string | undefined {
-  return process.env.OIDC_LABEL?.trim() || undefined;
+  const label = process.env.OIDC_LABEL?.trim();
+  return label === undefined || label === "" ? undefined : label;
 }
 
 function env(name: string, fallback?: string): string {

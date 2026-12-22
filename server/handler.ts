@@ -8,6 +8,8 @@
  *
  * Tokens stay in the encrypted session cookie; browser JS never sees them.
  */
+import { z } from "zod";
+
 import {
   CALLBACK_PATH,
   type Config,
@@ -22,13 +24,8 @@ import {
   readCookie,
   setCookie,
 } from "./cookies";
-import {
-  authorizeUrl,
-  exchangeCode,
-  revoke,
-  TokenError,
-  verifyIdToken,
-} from "./oidc";
+import { errorMessage } from "./errors";
+import { authorizeUrl, exchangeCode, revoke, verifyIdToken } from "./oidc";
 import { randomToken, safeEqual, seal, sha256b64url, unseal } from "./seal";
 import {
   clearSessionCookie,
@@ -40,12 +37,13 @@ import {
   withTokens,
 } from "./session";
 
-interface LoginTx {
-  state: string;
-  nonce: string;
-  verifier: string;
-  ret: string;
-}
+const loginTxSchema = z.object({
+  state: z.string(),
+  nonce: z.string(),
+  verifier: z.string(),
+  ret: z.string(),
+});
+type LoginTx = z.infer<typeof loginTxSchema>;
 
 const NO_STORE = { "cache-control": "no-store" };
 const MAX_BODY = 64 * 1024;
@@ -121,10 +119,11 @@ async function callback(
   const clearLogin = clearCookie(LOGIN_COOKIE, "Lax");
   const fail = (reason: string) =>
     redirect(`/?auth_error=${encodeURIComponent(reason)}`, [clearLogin]);
-  const tx = await unseal<LoginTx>(
+  const tx = await unseal(
     c.cookieKey,
     LOGIN_COOKIE,
     readCookie(req, LOGIN_COOKIE),
+    loginTxSchema,
   );
   const state = url.searchParams.get("state") ?? "";
   if (!tx || !safeEqual(state, tx.state)) return fail("state");
@@ -152,10 +151,7 @@ async function callback(
     );
     return redirect(tx.ret, [clearLogin, await sessionCookie(session)]);
   } catch (err) {
-    console.warn(
-      "[bff] sign-in failed",
-      err instanceof TokenError ? err.message : (err as Error).message,
-    );
+    console.warn("[bff] sign-in failed", errorMessage(err));
     return fail("exchange");
   }
 }
@@ -268,7 +264,7 @@ async function proxy(req: Request, url: URL, path: string): Promise<Response> {
   const call = (session: Session) =>
     fetch(target, {
       method,
-      body,
+      ...(body === undefined ? {} : { body }),
       headers: {
         authorization: `Bearer ${session.at}`,
         accept: "application/json",
@@ -339,7 +335,7 @@ export default async function handler(req: Request): Promise<Response> {
   } catch (err) {
     if (err instanceof UnavailableError)
       return json({ error: "unavailable" }, 503);
-    console.error("[bff] error", (err as Error).message);
+    console.error("[bff] error", errorMessage(err));
     return json({ error: "server error" }, 500);
   }
 }

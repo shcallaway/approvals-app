@@ -18,7 +18,9 @@ const root = resolve(
     join(import.meta.dir, import.meta.file === "serve.ts" ? "../dist" : "dist"),
 );
 const port = Number(process.env.PORT ?? 8080);
-const hostname = process.env.LISTEN_HOST?.trim() || undefined;
+const listenHost = process.env.LISTEN_HOST?.trim();
+const hostname =
+  listenHost === undefined || listenHost === "" ? undefined : listenHost;
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
@@ -51,7 +53,7 @@ async function fileFor(pathname: string): Promise<Bun.BunFile | null> {
 
 Bun.serve({
   port,
-  hostname,
+  ...(hostname === undefined ? {} : { hostname }),
   async fetch(req) {
     const { pathname } = new URL(req.url);
     if (pathname === "/healthz")
