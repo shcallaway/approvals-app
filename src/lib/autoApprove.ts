@@ -27,7 +27,7 @@ export const DURATIONS = [
 ] as const;
 
 /** The window in force, the calls windows ran, and the servers one can cover. */
-export function useAutoApprove() {
+function useAutoApprove() {
   return useQuery({
     queryKey: AUTO_APPROVE_KEY,
     queryFn: () => api<AutoApproveState>("/auto-approve"),
@@ -84,15 +84,6 @@ export function countdown(seconds: number): string {
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
-
-/** 9000 -> "2h 30m", 2400 -> "40m", 20 -> "<1m". */
-export function timeLeft(seconds: number): string {
-  if (seconds < 60) return "<1m";
-  const m = Math.ceil(seconds / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return m % 60 === 0 ? `${h}h` : `${h}h ${m % 60}m`;
 }
 
 /** "github, slack"; an empty scope covers every server. */

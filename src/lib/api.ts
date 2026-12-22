@@ -21,7 +21,7 @@ const sessionInfoSchema = z.object({
   csrf: z.string(),
   signInLabel: z.string().optional(),
 });
-export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+type SessionInfo = z.infer<typeof sessionInfoSchema>;
 
 const signedOutSchema = z.object({ signInLabel: z.string().optional() });
 

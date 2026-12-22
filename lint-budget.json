@@ -1,1 +1,5 @@
-{ "version": 1 }
+{
+  "version": 1,
+  "typedTierC": { "no-unsafe-type-assertion": 1 },
+  "temporaryBaseline": true
+}

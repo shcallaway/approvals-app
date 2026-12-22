@@ -14,7 +14,7 @@ import { errorMessage } from "./errors";
 import { refresh, TokenError, type TokenSet } from "./oidc";
 import { seal, unseal } from "./seal";
 
-export const sessionSchema = z.object({
+const sessionSchema = z.object({
   v: z.literal(1),
   sub: z.string(),
   email: z.string().nullable(),

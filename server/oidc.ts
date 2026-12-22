@@ -17,12 +17,12 @@ const discoverySchema = z.object({
 });
 type Discovery = z.infer<typeof discoverySchema>;
 
-export const SCOPES = "openid profile email offline_access";
+const SCOPES = "openid profile email offline_access";
 
 let discovery: Promise<Discovery> | null = null;
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-export function discover(c: Config): Promise<Discovery> {
+function discover(c: Config): Promise<Discovery> {
   discovery ??= fetch(`${c.issuer}/.well-known/openid-configuration`)
     .then(async (res) => {
       if (!res.ok) throw new Error(`discovery failed: ${res.status}`);
