@@ -17,21 +17,21 @@ Back to the [README](../README.md).
 
 Open `http://localhost:8080` (use the literal `localhost` for secure-cookie/secure-context handling on loopback). `bun run dev` runs the Vite frontend only; the full sign-in, API and PWA flow needs the same-origin Bun server and a current build. Rebuild after changing the frontend. No GitHub token is needed to install.
 
-| Variable | Purpose / default |
-| --- | --- |
-| `APP_ORIGIN` | Browser-visible app origin, including port if applicable. Default `http://localhost:8080`. |
-| `GATEWAY_ORIGIN` | Backend identity origin. Default `http://localhost:8081`. |
-| `GATEWAY_INTERNAL_URL` | Backend transport URL if different from its identity, e.g. private networking. Defaults to `GATEWAY_ORIGIN`; does not change the token audience. |
-| `OIDC_RESOURCE_PARAMETER` | Default `resource` (RFC 8707, sent at authorization and token exchange/refresh); set to `audience` to send an authorization-only audience parameter. |
-| `APPROVALS_RESOURCE` | Resource or audience identifier sent to the provider. Defaults to `<GATEWAY_ORIGIN>/approvals`. |
-| `OIDC_ISSUER` | Required issuer URL, as advertised by discovery. Legacy alias: `SHERWOOD_AUTH_ISSUER`. |
-| `OIDC_CLIENT_ID` | Default `approvals`; legacy alias `SHERWOOD_AUTH_CLIENT_ID`. |
-| `OIDC_CLIENT_SECRET` | Required client secret. Legacy alias: `SHERWOOD_AUTH_CLIENT_SECRET`. Set the latter alone to keep the registered `/api/auth/callback/sherwood` URI; new clients use `/api/auth/callback`. |
-| `OIDC_LABEL` | Public button text, default `Continue with SSO`. |
-| `SESSION_COOKIE_KEY` | Required 32-byte AES key encoded as 64 hex digits. Keep it stable across deploys; changing it signs users out. |
-| `PORT`, `LISTEN_HOST`, `DIST_DIR` | Bun server only. Defaults: `8080`, all interfaces, and the app build directory. Set `LISTEN_HOST=127.0.0.1` to bind just to loopback. |
-| `TS_TAILNET_SUFFIX` | Optional private-network shorthand (`<network>.ts.net`): derives `https://approvals.<suffix>` and `https://gateway-api.<suffix>` when the explicit origins are unset. Register that app origin, RP ID and callback separately. |
-| `APPROVALS_SCHEMA_URL` | Optional input for explicit contract refresh or a remote type check; normal CI reads the committed extension snapshot offline. |
+| Variable                          | Purpose / default                                                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `APP_ORIGIN`                      | Browser-visible app origin, including port if applicable. Default `http://localhost:8080`.                                                                                                                                     |
+| `GATEWAY_ORIGIN`                  | Backend identity origin. Default `http://localhost:8081`.                                                                                                                                                                      |
+| `GATEWAY_INTERNAL_URL`            | Backend transport URL if different from its identity, e.g. private networking. Defaults to `GATEWAY_ORIGIN`; does not change the token audience.                                                                               |
+| `OIDC_RESOURCE_PARAMETER`         | Default `resource` (RFC 8707, sent at authorization and token exchange/refresh); set to `audience` to send an authorization-only audience parameter.                                                                           |
+| `APPROVALS_RESOURCE`              | Resource or audience identifier sent to the provider. Defaults to `<GATEWAY_ORIGIN>/approvals`.                                                                                                                                |
+| `OIDC_ISSUER`                     | Required issuer URL, as advertised by discovery. Legacy alias: `SHERWOOD_AUTH_ISSUER`.                                                                                                                                         |
+| `OIDC_CLIENT_ID`                  | Default `approvals`; legacy alias `SHERWOOD_AUTH_CLIENT_ID`.                                                                                                                                                                   |
+| `OIDC_CLIENT_SECRET`              | Required client secret. Legacy alias: `SHERWOOD_AUTH_CLIENT_SECRET`. Set the latter alone to keep the registered `/api/auth/callback/sherwood` URI; new clients use `/api/auth/callback`.                                      |
+| `OIDC_LABEL`                      | Public button text, default `Continue with SSO`.                                                                                                                                                                               |
+| `SESSION_COOKIE_KEY`              | Required 32-byte AES key encoded as 64 hex digits. Keep it stable across deploys; changing it signs users out.                                                                                                                 |
+| `PORT`, `LISTEN_HOST`, `DIST_DIR` | Bun server only. Defaults: `8080`, all interfaces, and the app build directory. Set `LISTEN_HOST=127.0.0.1` to bind just to loopback.                                                                                          |
+| `TS_TAILNET_SUFFIX`               | Optional private-network shorthand (`<network>.ts.net`): derives `https://approvals.<suffix>` and `https://gateway-api.<suffix>` when the explicit origins are unset. Register that app origin, RP ID and callback separately. |
+| `APPROVALS_SCHEMA_URL`            | Optional input for explicit contract refresh or a remote type check; normal CI reads the committed extension snapshot offline.                                                                                                 |
 
 Secrets stay on the server, not in `VITE_*` variables. Set `APP_ORIGIN` to the externally visible origin even behind a proxy. Push needs a VAPID-enabled backend and a supporting browser; on iOS install the app to the Home Screen before enabling notifications. The service worker handles Web Push but does not cache the app for offline use.
 

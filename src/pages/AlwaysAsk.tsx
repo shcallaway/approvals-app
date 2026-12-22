@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ActionMessage,
   Badge,
@@ -15,9 +14,11 @@ import {
   ListRowTitle,
   SectionHeader,
 } from "@shcallaway/gui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { PinSetResult } from "../gen/api";
+
+import type { PinSetResult } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";
@@ -31,17 +32,51 @@ import {
   usePins,
 } from "../lib/pins";
 
+type ListStatus = "loading" | "error" | "empty" | "no-results" | "ready";
+
+function pinsStatus(
+  pins: { isPending: boolean; isError: boolean },
+  total: number,
+  shown: number,
+): ListStatus {
+  if (pins.isPending) return "loading";
+  if (pins.isError) return "error";
+  if (total === 0) return "empty";
+  return shown === 0 ? "no-results" : "ready";
+}
+
+function serverStatus(
+  isPending: boolean,
+  unavailable: boolean,
+  shown: number,
+): ListStatus {
+  if (isPending) return "loading";
+  if (unavailable) return "error";
+  return shown === 0 ? "no-results" : "ready";
+}
+
+function serverSummary(s: {
+  strong: boolean;
+  pinned_count: number | null;
+  rules: unknown[];
+}): string {
+  if (s.strong) return "Every tool asks, with your passkey";
+  if (s.pinned_count !== null)
+    return s.pinned_count === 0 ? "None pinned" : `${s.pinned_count} pinned`;
+  return s.rules.length === 0 ? "None pinned" : "Some pinned";
+}
+
 /** Servers whose tools can be pinned; pinned servers first. */
 export function AlwaysAsk() {
   const pins = usePins();
   const [query, setQuery] = useState("");
-  const all = [...(pins.data?.servers ?? [])].sort(
+  const all = (pins.data?.servers ?? []).toSorted(
     (a, b) =>
       Number(b.strong || b.rules.length > 0) -
         Number(a.strong || a.rules.length > 0) || a.slug.localeCompare(b.slug),
   );
   const q = query.trim().toLowerCase();
-  const servers = q ? all.filter((s) => s.slug.includes(q)) : all;
+  const servers = q === "" ? all : all.filter((s) => s.slug.includes(q));
   return (
     <ListPage
       title="Always ask me"
@@ -51,27 +86,21 @@ export function AlwaysAsk() {
           <FilterBar
             search={{
               value: query,
-              onChange: (e) => setQuery(e.target.value),
+              onChange: (e) => {
+                setQuery(e.target.value);
+              },
               placeholder: "Search servers",
               "aria-label": "Search servers",
             }}
           />
         )
       }
-      status={
-        pins.isPending
-          ? "loading"
-          : pins.isError
-            ? "error"
-            : all.length === 0
-              ? "empty"
-              : servers.length === 0
-                ? "no-results"
-                : "ready"
-      }
+      status={pinsStatus(pins, all.length, servers.length)}
       error={pins.isError ? errorMessage(pins.error) : undefined}
       onRetry={() => void pins.refetch()}
-      onClearFilters={() => setQuery("")}
+      onClearFilters={() => {
+        setQuery("");
+      }}
     >
       <DataList>
         {servers.map((s) => (
@@ -80,17 +109,7 @@ export function AlwaysAsk() {
               <Link to={`/always-ask/${encodeURIComponent(s.slug)}`}>
                 <ListRowContent>
                   <ListRowTitle>{s.slug}</ListRowTitle>
-                  <ListRowDescription>
-                    {s.strong
-                      ? "Every tool asks, with your passkey"
-                      : s.pinned_count !== null
-                        ? s.pinned_count === 0
-                          ? "None pinned"
-                          : `${s.pinned_count} pinned`
-                        : s.rules.length === 0
-                          ? "None pinned"
-                          : "Some pinned"}
-                  </ListRowDescription>
+                  <ListRowDescription>{serverSummary(s)}</ListRowDescription>
                 </ListRowContent>
               </Link>
             </ListRow>
@@ -110,7 +129,7 @@ function Row({
   tool: PinTool;
   strong: boolean;
   busy: boolean;
-  onToggle(on: boolean): void;
+  onToggle: (on: boolean) => void;
 }) {
   const glob = tool.pinned_by.find((p) => p.kind === "glob");
   const idle = tool.pinned && tool.held === "never" && !strong;
@@ -121,7 +140,9 @@ function Row({
           <Checkbox
             checked={tool.pinned}
             disabled={busy}
-            onCheckedChange={(v) => onToggle(v === true)}
+            onCheckedChange={(v) => {
+              onToggle(v === true);
+            }}
             aria-label={`Always ask me for ${tool.title ?? tool.name}`}
           />
         )}
@@ -154,6 +175,31 @@ function Row({
   );
 }
 
+/** Why the tool list can't be shown, from the server's tools_status. */
+function failureMessage(toolsStatus: string | undefined): string {
+  if (toolsStatus === "query_first")
+    return "This server has no fixed tool list to pin.";
+  if (
+    toolsStatus !== undefined &&
+    toolsStatus !== "ok" &&
+    toolsStatus !== "unavailable"
+  )
+    return "Can't reach this server to list its tools right now.";
+  return "Couldn’t load this server’s tools.";
+}
+
+/** The page description; omitted (not undefined) when there is none. */
+function descriptionProps(
+  strong: boolean,
+  toolsStatus: string | undefined,
+  effectivePins: number,
+): { description?: string } {
+  if (strong) return { description: "Every tool asks, with your passkey." };
+  if (toolsStatus === "ok")
+    return { description: plural(effectivePins, "effective pin") };
+  return {};
+}
+
 /** One server's tools, each with its "Always ask me" switch. */
 export function AlwaysAskServer() {
   const { slug = "" } = useParams();
@@ -169,13 +215,16 @@ export function AlwaysAskServer() {
 
   const detail = server.data;
   const strong = detail?.strong ?? false;
-  const tools = [...(detail?.tools ?? [])].sort(pinnedFirst);
+  const tools = (detail?.tools ?? []).toSorted(pinnedFirst);
   const q = query.trim().toLowerCase();
-  const shown = q
-    ? tools.filter((t) =>
-        `${t.name} ${t.title ?? ""} ${t.description}`.toLowerCase().includes(q),
-      )
-    : tools;
+  const shown =
+    q === ""
+      ? tools
+      : tools.filter((t) =>
+          `${t.name} ${t.title ?? ""} ${t.description}`
+            .toLowerCase()
+            .includes(q),
+        );
   const effectivePins = tools.filter((t) => t.pinned && t.held !== "never");
   const idlePins = shown.filter((t) => t.pinned && t.held === "never");
   const listed = strong ? shown : shown.filter((t) => !idlePins.includes(t));
@@ -196,8 +245,10 @@ export function AlwaysAskServer() {
           server: slug,
           tool: tool.name,
           pinned,
-          ...(removePatterns ? { remove_patterns: removePatterns } : {}),
-          ...(assertion ? { assertion } : {}),
+          ...(removePatterns === undefined
+            ? {}
+            : { remove_patterns: removePatterns }),
+          ...(assertion === undefined ? {} : { assertion }),
         },
       });
       await Promise.all([
@@ -215,7 +266,10 @@ export function AlwaysAskServer() {
   }
 
   function toggle(tool: PinTool, on: boolean) {
-    if (on) return void send(tool, true);
+    if (on) {
+      void send(tool, true);
+      return;
+    }
     const globs = tool.pinned_by
       .filter((p) => p.kind === "glob")
       .map((p) => p.pattern);
@@ -223,64 +277,51 @@ export function AlwaysAskServer() {
     else void send(tool, false);
   }
 
-  const covered = globOff
-    ? tools.filter((t) => globOff.patterns.some((p) => globMatches(p, t.name)))
-    : [];
+  const covered =
+    globOff === null
+      ? []
+      : tools.filter((t) =>
+          globOff.patterns.some((p) => globMatches(p, t.name)),
+        );
 
   const unavailable =
     server.isError ||
     detail?.tools_status === "unavailable" ||
     (detail !== undefined && detail.tools_status !== "ok");
-  const failure =
-    detail && detail.tools_status === "query_first"
-      ? "This server has no fixed tool list to pin."
-      : detail &&
-          detail.tools_status !== "ok" &&
-          detail.tools_status !== "unavailable"
-        ? "Can't reach this server to list its tools right now."
-        : "Couldn’t load this server’s tools.";
+  const failure = failureMessage(detail?.tools_status);
 
   return (
     <ListPage
       title={slug}
-      description={
-        strong
-          ? "Every tool asks, with your passkey."
-          : detail && detail.tools_status === "ok"
-            ? plural(effectivePins.length, "effective pin")
-            : undefined
-      }
+      {...descriptionProps(strong, detail?.tools_status, effectivePins.length)}
       filters={
-        !server.isPending &&
-        !unavailable && (
+        !server.isPending && !unavailable ? (
           <FilterBar
             search={{
               value: query,
-              onChange: (e) => setQuery(e.target.value),
+              onChange: (e) => {
+                setQuery(e.target.value);
+              },
               placeholder: "Search tools",
               "aria-label": "Search tools",
             }}
           />
-        )
+        ) : null
       }
-      status={
-        server.isPending
-          ? "loading"
-          : unavailable
-            ? "error"
-            : shown.length === 0
-              ? "no-results"
-              : "ready"
-      }
+      status={serverStatus(server.isPending, unavailable, shown.length)}
       error={failure}
-      onRetry={
-        server.isError || detail?.tools_status === "unavailable"
-          ? () => void server.refetch()
-          : undefined
-      }
-      onClearFilters={() => setQuery("")}
+      {...(server.isError || detail?.tools_status === "unavailable"
+        ? {
+            onRetry: () => {
+              void server.refetch();
+            },
+          }
+        : {})}
+      onClearFilters={() => {
+        setQuery("");
+      }}
     >
-      {error && <ActionMessage tone="error">{error}</ActionMessage>}
+      {error !== null && <ActionMessage tone="error">{error}</ActionMessage>}
       <DataList>
         {listed.map((tool) => (
           <Row
@@ -288,7 +329,9 @@ export function AlwaysAskServer() {
             tool={tool}
             strong={strong}
             busy={busy === tool.name}
-            onToggle={(on) => toggle(tool, on)}
+            onToggle={(on) => {
+              toggle(tool, on);
+            }}
           />
         ))}
       </DataList>
@@ -302,7 +345,9 @@ export function AlwaysAskServer() {
                 tool={tool}
                 strong={false}
                 busy={busy === tool.name}
-                onToggle={(on) => toggle(tool, on)}
+                onToggle={(on) => {
+                  toggle(tool, on);
+                }}
               />
             ))}
           </DataList>
@@ -314,9 +359,9 @@ export function AlwaysAskServer() {
           if (!open) setGlobOff(null);
         }}
         title={
-          globOff
-            ? `Remove the ${globOff.patterns.join(", ")} ${globOff.patterns.length === 1 ? "pin" : "pins"}?`
-            : ""
+          globOff === null
+            ? ""
+            : `Remove the ${globOff.patterns.join(", ")} ${globOff.patterns.length === 1 ? "pin" : "pins"}?`
         }
         description={
           <>
@@ -335,7 +380,8 @@ export function AlwaysAskServer() {
         destructive
         loading={busy !== null}
         onConfirm={() => {
-          if (globOff) void send(globOff.tool, false, globOff.patterns);
+          if (globOff !== null)
+            void send(globOff.tool, false, globOff.patterns);
         }}
       />
     </ListPage>

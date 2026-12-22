@@ -1,6 +1,5 @@
-import type { ApprovalList } from "@shcallaway/approvals-protocol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell, type AppShellCrumb, LoadingState } from "@shcallaway/gui";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BellIcon,
   FingerprintIcon,
@@ -19,15 +18,16 @@ import {
   useLocation,
   Outlet,
 } from "react-router-dom";
+
 import {
-  api,
   setUnauthenticatedHandler,
   type SessionState,
   signOut,
   useSession,
 } from "./lib/api";
-import { AutoApprove } from "./pages/AutoApprove";
+import { usePending } from "./lib/pending";
 import { AlwaysAsk, AlwaysAskServer } from "./pages/AlwaysAsk";
+import { AutoApprove } from "./pages/AutoApprove";
 import { BatchDetail } from "./pages/BatchDetail";
 import { Inbox } from "./pages/Inbox";
 import { Notifications } from "./pages/Notifications";
@@ -45,15 +45,6 @@ const NAV = [
   { to: "/notifications", label: "Notifications", icon: <BellIcon /> },
 ];
 
-export function usePending(enabled = true) {
-  return useQuery({
-    queryKey: ["requests", "pending"],
-    queryFn: () => api<ApprovalList>("/requests?status=pending"),
-    refetchInterval: 15_000,
-    enabled,
-  });
-}
-
 /** Child pages keep their section's item: a request or batch belongs to Approvals. */
 function isActive(to: string, pathname: string) {
   return to === "/"
@@ -61,20 +52,21 @@ function isActive(to: string, pathname: string) {
     : matchPath({ path: to, end: false }, pathname) !== null;
 }
 
+function childCrumb(pathname: string, sectionTo: string): string | null {
+  if (pathname.startsWith("/r/")) return "Request";
+  if (pathname.startsWith("/b/")) return "Batch";
+  if (pathname === "/policies/new") return "New policy";
+  if (pathname !== sectionTo && pathname !== "/")
+    return decodeURIComponent(pathname.split("/").pop() ?? "");
+  return null;
+}
+
 /** The header trail: the section, then the child page when there is one. */
 function breadcrumbFor(pathname: string): AppShellCrumb[] {
   const section = NAV.find((item) => isActive(item.to, pathname)) ?? NAV[0];
   if (!section) return [];
-  const child = pathname.startsWith("/r/")
-    ? "Request"
-    : pathname.startsWith("/b/")
-      ? "Batch"
-      : pathname === "/policies/new"
-        ? "New policy"
-        : pathname !== section.to && pathname !== "/"
-          ? decodeURIComponent(pathname.split("/").pop() ?? "")
-          : null;
-  return child
+  const child = childCrumb(pathname, section.to);
+  return child !== null
     ? [{ label: section.label, to: section.to }, { label: child }]
     : [{ label: section.label }];
 }
@@ -120,7 +112,7 @@ function Shell() {
       brand={{ name: "Approvals", icon: <InboxIcon />, to: "/" }}
       nav={nav}
       user={{
-        name: session.user.name ?? undefined,
+        ...(session.user.name === null ? {} : { name: session.user.name }),
         email: session.user.email ?? session.user.name ?? "Signed in",
         onSignOut: () => void signOut(),
       }}

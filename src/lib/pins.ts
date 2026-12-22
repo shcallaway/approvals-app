@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { PinsList, PinsServerDetail } from "../gen/api";
+
+import type { PinsList, PinsServerDetail } from "../gen/api.gen";
 import { api } from "./api";
 
 export const PINS_KEY = ["pins"] as const;

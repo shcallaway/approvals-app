@@ -12,19 +12,23 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    uses: shcallaway/lint/.github/workflows/checks.yml@f18089ffa601239e82fe711814f6d61ea1ab62b3 # v0.3.1
+    with:
+      runtime: bun
+    permissions:
+      contents: read
+
   ci:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
       - name: Install
         run: bun install --frozen-lockfile
-      - name: Lint
-        run: bun run lint
-      - name: Typecheck
-        run: bun run typecheck
       # Design-system check (--ratchet: fails when a count grows above the baseline).
       - name: gui-check
         run: bunx gui-check --ratchet

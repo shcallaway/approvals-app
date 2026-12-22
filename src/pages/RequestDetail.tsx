@@ -2,7 +2,6 @@ import type {
   ApprovalRequest,
   DecisionResult,
 } from "@shcallaway/approvals-protocol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionBar,
   ActionMessage,
@@ -14,12 +13,51 @@ import {
   TextLink,
   useAction,
 } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router-dom";
+
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
+
 import { ApiError, api, errorMessage } from "../lib/api";
 import { absolute, relative, splitOperation, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
+
+function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
+  return [
+    { label: "Server", value: server },
+    { label: "Rule", value: r.rule_label },
+    pending && r.judge_reason !== null && r.judge_reason !== ""
+      ? { label: "AI review", value: r.judge_reason }
+      : null,
+    {
+      label: "Requested by",
+      value:
+        r.client === null || r.client === ""
+          ? r.requested_by
+          : `${r.requested_by} (${r.client})`,
+    },
+    { label: "Requested", value: absolute(r.created_at) },
+    pending ? { label: "Expires", value: relative(r.expires_at) } : null,
+    {
+      label: "Approval",
+      value: r.passkey_required ? "Passkey" : "Tap",
+    },
+    r.decided_at === null
+      ? null
+      : {
+          label: "Decided",
+          value: `${absolute(r.decided_at)}${r.decision_via === null || r.decision_via === "" ? "" : ` via ${r.decision_via}`}`,
+        },
+    r.read_only !== null
+      ? { label: "Read only", value: r.read_only ? "Yes" : "No" }
+      : null,
+    {
+      label: "Args hash",
+      value: <code className="font-mono text-xs break-all">{r.args_hash}</code>,
+    },
+  ].filter((item) => item !== null);
+}
 
 export function RequestDetail() {
   const { id = "" } = useParams();
@@ -53,12 +91,19 @@ export function RequestDetail() {
             ? "This request doesn't exist."
             : "The request couldn’t be loaded."
         }
-        onRetry={missing ? undefined : () => void q.refetch()}
+        {...(missing
+          ? {}
+          : {
+              onRetry: () => {
+                void q.refetch();
+              },
+            })}
       />
     );
   }
   const r = q.data;
-  if (r.batch_id) return <Navigate to={`/b/${r.batch_id}`} replace />;
+  if (r.batch_id !== null && r.batch_id !== "")
+    return <Navigate to={`/b/${r.batch_id}`} replace />;
   const [server, op] = splitOperation(r.operation);
   const pending = r.status === "pending";
   const canWeb = r.methods.includes("web");
@@ -87,36 +132,7 @@ export function RequestDetail() {
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
 
-  const facts = [
-    { label: "Server", value: server },
-    { label: "Rule", value: r.rule_label },
-    pending && r.judge_reason
-      ? { label: "AI review", value: r.judge_reason }
-      : null,
-    {
-      label: "Requested by",
-      value: r.client ? `${r.requested_by} (${r.client})` : r.requested_by,
-    },
-    { label: "Requested", value: absolute(r.created_at) },
-    pending ? { label: "Expires", value: relative(r.expires_at) } : null,
-    {
-      label: "Approval",
-      value: r.passkey_required ? "Passkey" : "Tap",
-    },
-    r.decided_at
-      ? {
-          label: "Decided",
-          value: `${absolute(r.decided_at)}${r.decision_via ? ` via ${r.decision_via}` : ""}`,
-        }
-      : null,
-    r.read_only !== null
-      ? { label: "Read only", value: r.read_only ? "Yes" : "No" }
-      : null,
-    {
-      label: "Args hash",
-      value: <code className="font-mono text-xs break-all">{r.args_hash}</code>,
-    },
-  ].filter((item) => item !== null);
+  const facts = requestFacts(r, server, pending);
 
   return (
     <DetailPage

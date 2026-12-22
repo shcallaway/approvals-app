@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import { ActionMessage, AuthScreen, Button } from "@shcallaway/gui";
 import { InboxIcon } from "lucide-react";
+import { useState } from "react";
+import { useLocation } from "react-router-dom";
+
 import { signInUrl } from "../lib/api";
 
 const ERRORS: Record<string, string> = {
@@ -11,12 +12,21 @@ const ERRORS: Record<string, string> = {
   provider: "Sign-in failed. Try again.",
 };
 
+function signInMessage(
+  authError: string | null,
+  unavailable: boolean,
+): string | null {
+  if (authError !== null && authError !== "")
+    return ERRORS[authError] ?? ERRORS.provider ?? null;
+  return unavailable ? "Approvals is unreachable right now." : null;
+}
+
 /** The sign-in page: one button. */
 export function SignIn({
   label = "Continue with SSO",
   unavailable = false,
 }: {
-  label?: string;
+  label?: string | undefined;
   unavailable?: boolean;
 }) {
   const location = useLocation();
@@ -25,12 +35,8 @@ export function SignIn({
   const [redirecting, setRedirecting] = useState(false);
   params.delete("auth_error");
   const query = params.toString();
-  const returnTo = `${location.pathname}${query ? `?${query}` : ""}`;
-  const message = authError
-    ? (ERRORS[authError] ?? ERRORS.provider)
-    : unavailable
-      ? "Approvals is unreachable right now."
-      : null;
+  const returnTo = `${location.pathname}${query === "" ? "" : `?${query}`}`;
+  const message = signInMessage(authError, unavailable);
 
   return (
     <AuthScreen

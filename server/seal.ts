@@ -4,6 +4,8 @@
  * additional data so a sealed value can't be replayed under another cookie.
  */
 
+import type { z } from "zod";
+
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const keys = new Map<string, Promise<CryptoKey>>();
@@ -23,7 +25,7 @@ function key(hex: string): Promise<CryptoKey> {
   return k;
 }
 
-export function b64url(bytes: Uint8Array): string {
+function b64url(bytes: Uint8Array): string {
   let s = "";
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
@@ -61,8 +63,9 @@ export async function unseal<T>(
   hexKey: string,
   name: string,
   sealed: string | undefined,
+  schema: z.ZodType<T>,
 ): Promise<T | null> {
-  if (!sealed) return null;
+  if (sealed === undefined || sealed === "") return null;
   try {
     const raw = fromB64url(sealed);
     const pt = await crypto.subtle.decrypt(
@@ -74,7 +77,8 @@ export async function unseal<T>(
       await key(hexKey),
       raw.slice(12),
     );
-    return JSON.parse(dec.decode(pt)) as T;
+    const parsed = schema.safeParse(JSON.parse(dec.decode(pt)));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

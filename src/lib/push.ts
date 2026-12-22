@@ -1,5 +1,5 @@
 /** Web Push uses one subscription per browser profile and app origin. */
-import type { PushDevices, PushResult, PushVapidKey } from "../gen/api";
+import type { PushDevices, PushResult, PushVapidKey } from "../gen/api.gen";
 import { api } from "./api";
 
 const isStandalone = () =>
@@ -12,21 +12,22 @@ export const isIOS = () =>
 
 function deviceLabel(): string {
   const ua = navigator.userAgent;
-  if (isIOS()) return /iPhone/.test(ua) ? "iPhone" : "iPad";
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Chrome\//.test(ua)
-        ? "Chrome"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : "Browser";
-  if (/Android/.test(ua)) return `${browser} on Android`;
-  if (/Macintosh/.test(ua)) return `${browser} on Mac`;
-  if (/Windows/.test(ua)) return `${browser} on Windows`;
-  if (/Linux/.test(ua)) return `${browser} on Linux`;
+  if (isIOS()) return ua.includes("iPhone") ? "iPhone" : "iPad";
+  const browser = browserName(ua);
+  if (ua.includes("Android")) return `${browser} on Android`;
+  if (ua.includes("Macintosh")) return `${browser} on Mac`;
+  if (ua.includes("Windows")) return `${browser} on Windows`;
+  if (ua.includes("Linux")) return `${browser} on Linux`;
   return browser;
+}
+
+/** Order matters: Edge and Chrome user agents also contain "Safari/". */
+function browserName(ua: string): string {
+  if (ua.includes("Edg/")) return "Edge";
+  if (ua.includes("Firefox/")) return "Firefox";
+  if (ua.includes("Chrome/")) return "Chrome";
+  if (ua.includes("Safari/")) return "Safari";
+  return "Browser";
 }
 
 const supported = () =>
@@ -37,9 +38,9 @@ const supported = () =>
 
 export function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
-  void navigator.serviceWorker
-    .register("/sw.js")
-    .catch((err) => console.warn("service worker registration failed", err));
+  void navigator.serviceWorker.register("/sw.js").catch((err: unknown) => {
+    console.warn("service worker registration failed", err);
+  });
 }
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -85,8 +86,10 @@ async function readBrowserPush(
     if (devices.some((device) => device.fingerprint === id))
       return { state: "on", sub, fingerprint: id };
   }
-  if (!vapid.enabled || !vapid.public_key) return { state: "unavailable" };
-  const key = keyBytes(vapid.public_key);
+  const publicKey = vapid.public_key;
+  if (!vapid.enabled || publicKey === null || publicKey === "")
+    return { state: "unavailable" };
+  const key = keyBytes(publicKey);
   // Prepare stale local subscriptions before the next click, not during it.
   const oldKey = sub?.options.applicationServerKey;
   if (
@@ -124,11 +127,20 @@ export async function enablePush({
   } catch (err) {
     if (Notification.permission === "denied") return;
     if (err instanceof DOMException && err.name === "NotAllowedError")
-      throw new Error("Allow notifications when your browser asks.");
+      throw new Error("Allow notifications when your browser asks.", {
+        cause: err,
+      });
     throw err;
   }
   const { endpoint, keys } = subscription.toJSON();
-  if (!endpoint || !keys?.p256dh || !keys.auth)
+  if (
+    endpoint === undefined ||
+    endpoint === "" ||
+    keys?.p256dh === undefined ||
+    keys.p256dh === "" ||
+    keys.auth === undefined ||
+    keys.auth === ""
+  )
     throw new Error("The browser returned an incomplete subscription.");
   await api<PushResult>("/push/subscriptions", {
     method: "POST",
@@ -153,6 +165,6 @@ export async function sendTestPush(sub: PushSubscription): Promise<PushResult> {
     method: "POST",
     body: { endpoint: sub.endpoint },
   });
-  if (result.removed) await sub.unsubscribe();
+  if ((result.removed ?? 0) > 0) await sub.unsubscribe();
   return result;
 }

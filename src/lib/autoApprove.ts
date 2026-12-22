@@ -1,7 +1,8 @@
+import type { ApprovalList } from "@shcallaway/approvals-protocol";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { ApprovalList } from "@shcallaway/approvals-protocol";
-import type { AutoApproveState, AutoApproveWindow } from "../gen/api";
+
+import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
 import { api } from "./api";
 import { splitOperation } from "./format";
 
@@ -26,7 +27,7 @@ export const DURATIONS = [
 ] as const;
 
 /** The window in force, the calls windows ran, and the servers one can cover. */
-export function useAutoApprove() {
+function useAutoApprove() {
   return useQuery({
     queryKey: AUTO_APPROVE_KEY,
     queryFn: () => api<AutoApproveState>("/auto-approve"),
@@ -51,7 +52,7 @@ export function useLiveMode() {
   const winId = win?.id;
 
   useEffect(() => {
-    if (!expired || !winId) return;
+    if (!expired || winId === undefined) return;
     void queryClient.invalidateQueries({ queryKey: AUTO_APPROVE_KEY });
   }, [expired, winId, queryClient]);
 
@@ -64,10 +65,14 @@ export function useLiveMode() {
 export function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!active) return;
+    if (!active) return undefined;
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const t = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(t);
+    };
   }, [active]);
   return now;
 }
@@ -79,15 +84,6 @@ export function countdown(seconds: number): string {
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
-
-/** 9000 -> "2h 30m", 2400 -> "40m", 20 -> "<1m". */
-export function timeLeft(seconds: number): string {
-  if (seconds < 60) return "<1m";
-  const m = Math.ceil(seconds / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return m % 60 === 0 ? `${h}h` : `${h}h ${m % 60}m`;
 }
 
 /** "github, slack"; an empty scope covers every server. */
@@ -114,7 +110,7 @@ export function recentServers(
 ): string[] {
   const seen: Array<[string, number]> = [];
   const add = (slug: string, at: string) => {
-    if (slug) seen.push([slug, new Date(at).getTime()]);
+    if (slug !== "") seen.push([slug, new Date(at).getTime()]);
   };
   for (const r of list?.requests ?? []) add(r.slug, r.created_at);
   for (const b of list?.batches ?? [])
@@ -123,5 +119,5 @@ export function recentServers(
   const last = new Map<string, number>();
   for (const [slug, at] of seen)
     last.set(slug, Math.max(last.get(slug) ?? 0, at));
-  return [...last].sort((a, b) => b[1] - a[1]).map(([slug]) => slug);
+  return [...last].toSorted((a, b) => b[1] - a[1]).map(([slug]) => slug);
 }

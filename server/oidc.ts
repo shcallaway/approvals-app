@@ -4,45 +4,49 @@
  * bound to the Approvals API resource (RFC 8707).
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { z } from "zod";
+
 import { type Config, redirectUri } from "./config";
 
-interface Discovery {
-  issuer: string;
-  authorization_endpoint: string;
-  token_endpoint: string;
-  jwks_uri: string;
-  revocation_endpoint?: string;
-}
+const discoverySchema = z.object({
+  issuer: z.string(),
+  authorization_endpoint: z.string(),
+  token_endpoint: z.string(),
+  jwks_uri: z.string(),
+  revocation_endpoint: z.string().optional(),
+});
+type Discovery = z.infer<typeof discoverySchema>;
 
-export const SCOPES = "openid profile email offline_access";
+const SCOPES = "openid profile email offline_access";
 
 let discovery: Promise<Discovery> | null = null;
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-export function discover(c: Config): Promise<Discovery> {
-  if (!discovery) {
-    discovery = fetch(`${c.issuer}/.well-known/openid-configuration`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`discovery failed: ${res.status}`);
-        const d = (await res.json()) as Discovery;
-        if (d.issuer !== c.issuer) throw new Error("issuer mismatch");
-        return d;
-      })
-      .catch((err) => {
-        discovery = null;
-        throw err;
-      });
-  }
+function discover(c: Config): Promise<Discovery> {
+  discovery ??= fetch(`${c.issuer}/.well-known/openid-configuration`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`discovery failed: ${res.status}`);
+      const d = discoverySchema.parse(await res.json());
+      if (d.issuer !== c.issuer) throw new Error("issuer mismatch");
+      return d;
+    })
+    .catch((err: unknown) => {
+      discovery = null;
+      throw err;
+    });
   return discovery;
 }
 
-export interface TokenSet {
-  access_token: string;
-  expires_in?: number;
-  refresh_token?: string;
-  id_token?: string;
-  token_type?: string;
-}
+const tokenSetSchema = z.object({
+  access_token: z.string(),
+  expires_in: z.number().optional(),
+  refresh_token: z.string().optional(),
+  id_token: z.string().optional(),
+  token_type: z.string().optional(),
+});
+export type TokenSet = z.infer<typeof tokenSetSchema>;
+
+const tokenErrorSchema = z.object({ error: z.string().optional() });
 
 export class TokenError extends Error {
   constructor(
@@ -70,12 +74,16 @@ async function tokenRequest(
     },
     body: new URLSearchParams(params),
   });
-  const body = (await res.json().catch(() => ({}))) as TokenSet & {
-    error?: string;
-  };
-  if (!res.ok || !body.access_token)
-    throw new TokenError(res.status, body.error ?? "invalid_response");
-  return body;
+  const raw: unknown = await res.json().catch(() => ({}));
+  const tokens = tokenSetSchema.safeParse(raw);
+  if (!res.ok || !tokens.success) {
+    const failure = tokenErrorSchema.safeParse(raw);
+    throw new TokenError(
+      res.status,
+      (failure.success ? failure.data.error : undefined) ?? "invalid_response",
+    );
+  }
+  return tokens.data;
 }
 
 export async function authorizeUrl(
@@ -123,8 +131,8 @@ export function refresh(c: Config, refreshToken: string): Promise<TokenSet> {
 
 export interface IdClaims {
   sub: string;
-  email?: string;
-  name?: string;
+  email?: string | undefined;
+  name?: string | undefined;
 }
 
 export async function verifyIdToken(
@@ -139,7 +147,8 @@ export async function verifyIdToken(
     audience: c.clientId,
   });
   if (payload.nonce !== nonce) throw new Error("nonce mismatch");
-  if (!payload.sub) throw new Error("missing sub");
+  if (payload.sub === undefined || payload.sub === "")
+    throw new Error("missing sub");
   return {
     sub: payload.sub,
     email: typeof payload.email === "string" ? payload.email : undefined,
@@ -150,7 +159,8 @@ export async function verifyIdToken(
 /** Best-effort refresh token revocation on sign-out. */
 export async function revoke(c: Config, refreshToken: string): Promise<void> {
   const d = await discover(c).catch(() => null);
-  if (!d?.revocation_endpoint) return;
+  if (d?.revocation_endpoint === undefined || d.revocation_endpoint === "")
+    return;
   const basic = btoa(
     `${encodeURIComponent(c.clientId)}:${encodeURIComponent(c.clientSecret)}`,
   );

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   ActionMessage,
   Alert,
@@ -16,7 +15,9 @@ import {
   SettingsPage,
   SettingsSection,
 } from "@shcallaway/gui";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+
 import { errorMessage } from "../lib/api";
 import {
   disablePush,
@@ -92,11 +93,11 @@ export function Notifications() {
                         onClick={() =>
                           void run("test", async () => {
                             const result = await sendTestPush(browser.sub);
-                            if (result.removed)
+                            if ((result.removed ?? 0) > 0)
                               throw new Error(
                                 "This subscription expired. Turn notifications on again.",
                               );
-                            if (!result.sent)
+                            if ((result.sent ?? 0) === 0)
                               throw new Error(
                                 "The test couldn’t be delivered.",
                               );

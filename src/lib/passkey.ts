@@ -8,6 +8,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
+
 import { api } from "./api";
 
 type StepUpPurpose =

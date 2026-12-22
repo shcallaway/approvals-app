@@ -5,12 +5,12 @@
   "scripts": {
     "dev": "vite",
     "start": "bun server/serve.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
-    "lint": "biome check .",
-    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "shcallaway-lint check",
+    "check": "shcallaway-lint check",
     "gen:types": "bun scripts/gen-types.ts",
     "check:types": "bun scripts/gen-types.ts --check",
-    "build": "tsc --noEmit -p tsconfig.json && vite build && bun scripts/build-output.ts"
+    "build": "shcallaway-lint check && vite build && bun scripts/build-output.ts"
   },
   "dependencies": {
     "@shcallaway/approvals-protocol": "https://github.com/shcallaway/approvals-protocol/releases/download/v0.3.0/shcallaway-approvals-protocol-0.3.0.tgz",
@@ -21,10 +21,11 @@
     "lucide-react": "^1.94.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.2"
+    "react-router-dom": "^7.18.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.14",
+    "@shcallaway/lint": "https://github.com/shcallaway/lint/releases/download/v0.3.1/shcallaway-lint-0.3.1.tgz",
     "@tailwindcss/vite": "^4.0.0",
     "@types/bun": "^1.4.4",
     "@types/react": "^19.2.18",
@@ -32,7 +33,8 @@
     "@vitejs/plugin-react": "^6.0.5",
     "json-schema-to-typescript": "^15.0.4",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.9.0",
+    "typescript": "7.1.2",
     "vite": "^8.2.4"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }

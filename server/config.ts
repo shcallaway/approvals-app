@@ -30,12 +30,18 @@ export const LEGACY_CALLBACK_PATH = "/api/auth/callback/sherwood";
 type CallbackPath = typeof CALLBACK_PATH | typeof LEGACY_CALLBACK_PATH;
 
 export function signInLabel(): string | undefined {
-  return process.env.OIDC_LABEL?.trim() || undefined;
+  const label = process.env.OIDC_LABEL?.trim();
+  return label === undefined || label === "" ? undefined : label;
+}
+
+function hasSuffix(suffix: string | undefined): suffix is string {
+  return suffix !== undefined && suffix !== "";
 }
 
 function env(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
-  if (!value) throw new Error(`missing env ${name}`);
+  if (value === undefined || value === "")
+    throw new Error(`missing env ${name}`);
   return value;
 }
 
@@ -52,7 +58,9 @@ export function config(): Config {
   );
   const gatewayOrigin = env(
     "GATEWAY_ORIGIN",
-    suffix ? `https://gateway-api.${suffix}` : "http://localhost:8081",
+    hasSuffix(suffix)
+      ? `https://gateway-api.${suffix}`
+      : "http://localhost:8081",
   );
   const resourceParameter = env("OIDC_RESOURCE_PARAMETER", "resource");
   if (resourceParameter !== "resource" && resourceParameter !== "audience")
@@ -60,7 +68,9 @@ export function config(): Config {
   cached = {
     appOrigin: env(
       "APP_ORIGIN",
-      suffix ? `https://approvals.${suffix}` : "http://localhost:8080",
+      hasSuffix(suffix)
+        ? `https://approvals.${suffix}`
+        : "http://localhost:8080",
     ),
     issuer: env("OIDC_ISSUER", process.env.SHERWOOD_AUTH_ISSUER),
     clientId: env(

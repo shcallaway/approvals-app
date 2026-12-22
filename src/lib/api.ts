@@ -3,6 +3,7 @@
  * httpOnly; the CSRF token from /api/session rides on every POST.
  */
 import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
 
 export class ApiError extends Error {
   constructor(
@@ -15,10 +16,14 @@ export class ApiError extends Error {
   }
 }
 
-export interface SessionInfo {
-  user: { email: string | null; name: string | null };
-  csrf: string;
-}
+const sessionInfoSchema = z.object({
+  user: z.object({ email: z.string().nullable(), name: z.string().nullable() }),
+  csrf: z.string(),
+  signInLabel: z.string().optional(),
+});
+type SessionInfo = z.infer<typeof sessionInfoSchema>;
+
+const signedOutSchema = z.object({ signInLabel: z.string().optional() });
 
 let csrf: string | null = null;
 let onUnauthenticated: (() => void) | null = null;
@@ -29,21 +34,22 @@ export function setUnauthenticatedHandler(fn: () => void) {
 
 export interface SessionState {
   session: SessionInfo | null;
-  signInLabel?: string;
+  signInLabel?: string | undefined;
 }
 
 async function fetchSession(): Promise<SessionState> {
   const res = await fetch("/api/session", { credentials: "same-origin" });
   if (res.status === 401) {
     csrf = null;
-    const body = (await res.json().catch(() => ({}))) as {
-      signInLabel?: string;
+    const body = signedOutSchema.safeParse(await res.json().catch(() => ({})));
+    return {
+      session: null,
+      signInLabel: body.success ? body.data.signInLabel : undefined,
     };
-    return { session: null, signInLabel: body.signInLabel };
   }
   if (!res.ok)
     throw new ApiError(res.status, "session", "Session check failed");
-  const body = (await res.json()) as SessionInfo & { signInLabel?: string };
+  const body = sessionInfoSchema.parse(await res.json());
   csrf = body.csrf;
   return { session: body, signInLabel: body.signInLabel };
 }
@@ -57,6 +63,12 @@ export function useSession() {
   });
 }
 
+const errorBodySchema = z.object({
+  error: z.string().optional(),
+  message: z.string().optional(),
+  outcome: z.string().optional(),
+});
+
 export async function api<T>(
   path: string,
   init: { method?: "GET" | "POST"; body?: unknown } = {},
@@ -65,38 +77,39 @@ export async function api<T>(
   const headers: Record<string, string> = { accept: "application/json" };
   if (method === "POST") {
     headers["content-type"] = "application/json";
-    if (csrf) headers["x-csrf-token"] = csrf;
+    if (csrf !== null) headers["x-csrf-token"] = csrf;
   }
   const res = await fetch(`/api/v1${path}`, {
     method,
     headers,
     credentials: "same-origin",
-    body: method === "POST" ? JSON.stringify(init.body ?? {}) : undefined,
+    ...(method === "POST" ? { body: JSON.stringify(init.body ?? {}) } : {}),
   });
   if (res.status === 401) {
     onUnauthenticated?.();
     throw new ApiError(401, "unauthenticated", "Signed out");
   }
-  const body = (await res.json().catch(() => ({}))) as {
-    error?: string;
-    message?: string;
-    outcome?: string;
-  };
-  if (!res.ok)
+  const raw: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const failure = errorBodySchema.safeParse(raw);
+    const body = failure.success ? failure.data : {};
     throw new ApiError(
       res.status,
       body.error ?? "error",
       body.message ?? body.error ?? res.statusText,
       body.outcome,
     );
-  return body as T;
+  }
+  // Tier C (no-unsafe-type-assertion): the contract types are TypeScript-only,
+  // so the response shape is trusted here until runtime schemas exist.
+  return raw as T;
 }
 
 export async function signOut(): Promise<void> {
   await fetch("/api/auth/logout", {
     method: "POST",
     credentials: "same-origin",
-    headers: csrf ? { "x-csrf-token": csrf } : {},
+    headers: csrf === null ? {} : { "x-csrf-token": csrf },
   });
   csrf = null;
   window.location.assign("/");

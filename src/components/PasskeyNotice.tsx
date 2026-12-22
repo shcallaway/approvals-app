@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
 import { Alert, AlertDescription, TextLink } from "@shcallaway/gui";
+import { Link } from "react-router-dom";
+
 import { usePasskeys } from "../lib/passkeys";
 
 /**
@@ -8,8 +9,7 @@ import { usePasskeys } from "../lib/passkeys";
  */
 export function usePasskeyGate(required: boolean) {
   const q = usePasskeys();
-  const blocked =
-    required && q.data !== undefined && q.data.passkeys.length === 0;
+  const blocked = required && q.data?.passkeys.length === 0;
   return { blocked };
 }
 

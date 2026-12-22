@@ -9,6 +9,7 @@
  * env (server/config.ts).
  */
 import { join, normalize, resolve, sep } from "node:path";
+
 import handler from "./handler";
 import { securityHeaders, staticFileHeaders } from "./security";
 
@@ -17,7 +18,9 @@ const root = resolve(
     join(import.meta.dir, import.meta.file === "serve.ts" ? "../dist" : "dist"),
 );
 const port = Number(process.env.PORT ?? 8080);
-const hostname = process.env.LISTEN_HOST?.trim() || undefined;
+const listenHost = process.env.LISTEN_HOST?.trim();
+const hostname =
+  listenHost === undefined || listenHost === "" ? undefined : listenHost;
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
@@ -28,7 +31,7 @@ function withSecurity(
 ): Response {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(securityHeaders)) headers.set(k, v);
-  if (cache) headers.set("cache-control", cache);
+  if (cache !== undefined && cache !== "") headers.set("cache-control", cache);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   return new Response(res.body, { status: res.status, headers });
 }
@@ -50,7 +53,7 @@ async function fileFor(pathname: string): Promise<Bun.BunFile | null> {
 
 Bun.serve({
   port,
-  hostname,
+  ...(hostname === undefined ? {} : { hostname }),
   async fetch(req) {
     const { pathname } = new URL(req.url);
     if (pathname === "/healthz")

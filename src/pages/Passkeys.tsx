@@ -1,4 +1,3 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionMessage,
   Badge,
@@ -22,8 +21,10 @@ import {
   SettingsSection,
   StatusLine,
 } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { Passkey, PasskeyList } from "../gen/api";
+
+import type { Passkey, PasskeyList } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import { absolute, relative } from "../lib/format";
 import { registerPasskey, stepUp, usableHere } from "../lib/passkey";
@@ -122,16 +123,18 @@ export function Passkeys() {
                     </ListRowTitle>
                     <ListRowDescription>
                       Added {absolute(p.created_at)}
-                      {p.last_used_at
-                        ? ` · used ${relative(p.last_used_at)}`
-                        : " · never used"}
+                      {p.last_used_at === null
+                        ? " · never used"
+                        : ` · used ${relative(p.last_used_at)}`}
                     </ListRowDescription>
                   </ListRowContent>
                   <ListRowActions>
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setRemoving(p)}
+                      onClick={() => {
+                        setRemoving(p);
+                      }}
                     >
                       Remove
                     </Button>
@@ -158,7 +161,9 @@ export function Passkeys() {
                 value={name}
                 maxLength={80}
                 placeholder="iPhone"
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
               />
             </Field>
           </FormGridItem>

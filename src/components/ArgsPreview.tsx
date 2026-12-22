@@ -1,9 +1,12 @@
 import { CodeBlock } from "@shcallaway/gui";
+import { z } from "zod";
 
 /** Policy changes carry a line-by-line before/after in `policy_diff`. */
+const policyDiffSchema = z.object({ policy_diff: z.array(z.unknown()) });
+
 function policyDiff(value: unknown): string[] {
-  const lines = (value as { policy_diff?: unknown } | null)?.policy_diff;
-  return Array.isArray(lines) ? lines.map(String) : [];
+  const parsed = policyDiffSchema.safeParse(value);
+  return parsed.success ? parsed.data.policy_diff.map(String) : [];
 }
 
 /** The gateway's redacted args preview (secrets already masked server-side). */

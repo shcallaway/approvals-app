@@ -8,6 +8,8 @@
  *
  * Tokens stay in the encrypted session cookie; browser JS never sees them.
  */
+import { z } from "zod";
+
 import {
   CALLBACK_PATH,
   type Config,
@@ -22,13 +24,8 @@ import {
   readCookie,
   setCookie,
 } from "./cookies";
-import {
-  authorizeUrl,
-  exchangeCode,
-  revoke,
-  TokenError,
-  verifyIdToken,
-} from "./oidc";
+import { errorMessage } from "./errors";
+import { authorizeUrl, exchangeCode, revoke, verifyIdToken } from "./oidc";
 import { randomToken, safeEqual, seal, sha256b64url, unseal } from "./seal";
 import {
   clearSessionCookie,
@@ -40,12 +37,13 @@ import {
   withTokens,
 } from "./session";
 
-interface LoginTx {
-  state: string;
-  nonce: string;
-  verifier: string;
-  ret: string;
-}
+const loginTxSchema = z.object({
+  state: z.string(),
+  nonce: z.string(),
+  verifier: z.string(),
+  ret: z.string(),
+});
+type LoginTx = z.infer<typeof loginTxSchema>;
 
 const NO_STORE = { "cache-control": "no-store" };
 const MAX_BODY = 64 * 1024;
@@ -69,7 +67,7 @@ function redirect(location: string, cookies: string[] = []): Response {
 
 /** Only same-app paths, never protocol-relative or API URLs. */
 function safeReturn(raw: string | null): string {
-  if (!raw?.startsWith("/") || raw.startsWith("//")) return "/";
+  if (raw === null || !raw.startsWith("/") || raw.startsWith("//")) return "/";
   if (raw.startsWith("/api") || raw.includes("\\")) return "/";
   return raw.slice(0, 512);
 }
@@ -121,20 +119,23 @@ async function callback(
   const clearLogin = clearCookie(LOGIN_COOKIE, "Lax");
   const fail = (reason: string) =>
     redirect(`/?auth_error=${encodeURIComponent(reason)}`, [clearLogin]);
-  const tx = await unseal<LoginTx>(
+  const tx = await unseal(
     c.cookieKey,
     LOGIN_COOKIE,
     readCookie(req, LOGIN_COOKIE),
+    loginTxSchema,
   );
   const state = url.searchParams.get("state") ?? "";
   if (!tx || !safeEqual(state, tx.state)) return fail("state");
   const error = url.searchParams.get("error");
-  if (error) return fail(error === "access_denied" ? "denied" : "provider");
+  if (error !== null && error !== "")
+    return fail(error === "access_denied" ? "denied" : "provider");
   const code = url.searchParams.get("code");
-  if (!code) return fail("provider");
+  if (code === null || code === "") return fail("provider");
   try {
     const tokens = await exchangeCode(c, code, tx.verifier, callbackPath);
-    if (!tokens.id_token) return fail("provider");
+    if (tokens.id_token === undefined || tokens.id_token === "")
+      return fail("provider");
     const claims = await verifyIdToken(c, tokens.id_token, tx.nonce);
     const session = withTokens(
       {
@@ -152,10 +153,7 @@ async function callback(
     );
     return redirect(tx.ret, [clearLogin, await sessionCookie(session)]);
   } catch (err) {
-    console.warn(
-      "[bff] sign-in failed",
-      err instanceof TokenError ? err.message : (err as Error).message,
-    );
+    console.warn("[bff] sign-in failed", errorMessage(err));
     return fail("exchange");
   }
 }
@@ -187,7 +185,8 @@ async function logout(req: Request): Promise<Response> {
   const s = await readSession(req);
   if (!sameOriginPost(req)) return json({ error: "forbidden origin" }, 403);
   if (s && !csrfOk(req, s)) return json({ error: "invalid csrf token" }, 403);
-  if (s?.rt) await revoke(config(), s.rt);
+  if (s?.rt !== undefined && s.rt !== null && s.rt !== "")
+    await revoke(config(), s.rt);
   return json({ ok: true }, 200, { "set-cookie": clearSessionCookie() });
 }
 
@@ -268,7 +267,7 @@ async function proxy(req: Request, url: URL, path: string): Promise<Response> {
   const call = (session: Session) =>
     fetch(target, {
       method,
-      body,
+      ...(body === undefined ? {} : { body }),
       headers: {
         authorization: `Bearer ${session.at}`,
         accept: "application/json",
@@ -339,7 +338,7 @@ export default async function handler(req: Request): Promise<Response> {
   } catch (err) {
     if (err instanceof UnavailableError)
       return json({ error: "unavailable" }, 503);
-    console.error("[bff] error", (err as Error).message);
+    console.error("[bff] error", errorMessage(err));
     return json({ error: "server error" }, 500);
   }
 }

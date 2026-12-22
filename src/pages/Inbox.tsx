@@ -31,7 +31,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { InboxIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { usePending } from "../App";
+
 import { useTurnOff } from "../components/AutoApprove";
 import { api } from "../lib/api";
 import {
@@ -44,16 +44,17 @@ import {
 import { plural, relative, splitOperation, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 import { usePasskeys } from "../lib/passkeys";
+import { usePending } from "../lib/pending";
 
 type Item = ApprovalRequest | ApprovalBatch;
 
 function rows(list: ApprovalList | undefined): Item[] {
-  if (!list) return [];
+  if (list === undefined) return [];
   const items: Item[] = [
     ...list.batches,
-    ...list.requests.filter((r) => !r.batch_id),
+    ...list.requests.filter((r) => r.batch_id === null || r.batch_id === ""),
   ];
-  return items.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return items.toSorted((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 /** Most items one bulk decision may carry (gateway cap). */
@@ -87,8 +88,8 @@ function QueueStatus() {
   const { query, window, mode } = useLiveMode();
   const passkeys = usePasskeys();
   const { turnOff, busy, error } = useTurnOff(window?.id);
-  const now = useNow(window?.expires_at != null);
-  if (!query.data) return null;
+  const now = useNow(window !== null && window.expires_at !== null);
+  if (query.data === undefined) return null;
   const enforcement = passkeys.data?.mode;
   if (enforcement === "shadow" || enforcement === "off") {
     return (
@@ -99,7 +100,7 @@ function QueueStatus() {
       </StatusLine>
     );
   }
-  if (!window) {
+  if (window === null) {
     return (
       <StatusLine
         action={
@@ -139,7 +140,7 @@ function QueueStatus() {
           </>
         )}
       </StatusLine>
-      {error && <ActionMessage tone="error">{error}</ActionMessage>}
+      {error !== null && <ActionMessage tone="error">{error}</ActionMessage>}
     </div>
   );
 }
@@ -147,7 +148,7 @@ function QueueStatus() {
 /** Needs attention and names the fix: enforcement waits for a first passkey. */
 function FirstPasskeyNotice() {
   const q = usePasskeys();
-  if (!q.data || q.data.mode === "enforce") return null;
+  if (q.data === undefined || q.data.mode === "enforce") return null;
   if (q.data.configured_mode !== "enforce") return null;
   return (
     <Alert tone="warning">
@@ -165,7 +166,7 @@ function FirstPasskeyNotice() {
 
 function RanOnTheirOwn() {
   const { query, window } = useLiveMode();
-  if (!window || !query.data) return null;
+  if (window === null || query.data === undefined) return null;
   const ran = [
     ...query.data.recent_batches
       .filter((b) => b.window_id === window.id)
@@ -185,7 +186,7 @@ function RanOnTheirOwn() {
         meta: row.judge_reason ?? `${row.slug} · ${row.requested_by}`,
         at: row.created_at,
       })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
+  ].toSorted((a, b) => b.at.localeCompare(a.at));
   if (ran.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
@@ -203,12 +204,12 @@ function RanOnTheirOwn() {
             <ListRow interactive={false}>
               <ListRowContent>
                 <ListRowTitle>
-                  {row.href ? (
+                  {row.href === null ? (
+                    row.title
+                  ) : (
                     <Link to={row.href} className="hover:underline">
                       {row.title}
                     </Link>
-                  ) : (
-                    row.title
                   )}
                 </ListRowTitle>
                 <ListRowDescription>{row.meta}</ListRowDescription>
@@ -252,6 +253,15 @@ function History({ items }: { items: Item[] }) {
   );
 }
 
+function inboxStatus(
+  q: { isPending: boolean; isError: boolean },
+  emptyHistory: boolean,
+): "loading" | "error" | "empty" | "ready" {
+  if (q.isPending) return "loading";
+  if (q.isError) return "error";
+  return emptyHistory ? "empty" : "ready";
+}
+
 export function Inbox() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -261,8 +271,7 @@ export function Inbox() {
   const passkeys = usePasskeys();
   const q = view === "pending" ? pending : recent;
   const items = rows(q.data);
-  const noPasskey =
-    passkeys.data !== undefined && passkeys.data.passkeys.length === 0;
+  const noPasskey = passkeys.data?.passkeys.length === 0;
 
   async function decide(decision: string, ids: string[]) {
     const verdict = decision === "approve" ? "approved" : "denied";
@@ -290,20 +299,14 @@ export function Inbox() {
     }
   }
 
-  const status = q.isPending
-    ? "loading"
-    : q.isError
-      ? "error"
-      : view === "recent" && items.length === 0
-        ? "empty"
-        : "ready";
+  const status = inboxStatus(q, view === "recent" && items.length === 0);
 
   return (
     <Tabs
       value={view}
-      onValueChange={(v) =>
-        setParams(v === "recent" ? { view: "recent" } : {}, { replace: true })
-      }
+      onValueChange={(v) => {
+        setParams(v === "recent" ? { view: "recent" } : {}, { replace: true });
+      }}
     >
       <ListPage
         title="Approvals"

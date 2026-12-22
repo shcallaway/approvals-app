@@ -1,7 +1,8 @@
 import { AlertDescription, AlertTitle } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { AutoApproveState, AutoApproveWindow } from "../gen/api";
+
+import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
 import { api, errorMessage } from "../lib/api";
 import {
   AUTO_APPROVE_KEY,
@@ -22,7 +23,7 @@ export function useTurnOff(windowId: string | undefined) {
   } | null>(null);
 
   async function turnOff() {
-    if (!windowId || busy) return;
+    if (windowId === undefined || busy) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -42,7 +43,7 @@ export function useTurnOff(windowId: string | undefined) {
   return {
     turnOff,
     busy,
-    error: failure && failure.id === windowId ? failure.message : null,
+    error: failure !== null && failure.id === windowId ? failure.message : null,
   };
 }
 

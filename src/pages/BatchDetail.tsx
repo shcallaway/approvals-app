@@ -3,7 +3,6 @@ import type {
   ApprovalBatchItem,
   DecisionResult,
 } from "@shcallaway/approvals-protocol";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionBar,
   ActionMessage,
@@ -23,10 +22,13 @@ import {
   TextLink,
   useAction,
 } from "@shcallaway/gui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
+
 import { ApiError, api, errorMessage } from "../lib/api";
 import { absolute, plural, relative, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
@@ -43,14 +45,15 @@ function BatchItem({
   batch: ApprovalBatch;
   item: ApprovalBatchItem;
   checked: boolean;
-  onChecked(v: boolean): void;
+  onChecked: (v: boolean) => void;
 }) {
+  const { judge } = item;
   const canSelect = selectable(batch, item);
   const id = `item-${item.index}`;
   const [itemText, itemVariant] = statusBadge(item.status);
   const badges = (
     <>
-      {item.judge?.verdict === "escalate" && (
+      {judge?.verdict === "escalate" && (
         <Badge variant="secondary">AI flagged</Badge>
       )}
       {item.gated ? (
@@ -64,13 +67,15 @@ function BatchItem({
     </>
   );
   const notes = [
-    item.judge &&
-    (item.judge.verdict === "escalate" || batch.status !== "pending")
-      ? `AI review: ${item.judge.reason}`
+    judge !== null &&
+    (judge.verdict === "escalate" || batch.status !== "pending")
+      ? `AI review: ${judge.reason}`
       : null,
     item.gated ? item.rule_label : "Runs with the batch",
-    item.ran_at ? `Ran ${relative(item.ran_at)}` : null,
-    item.is_error && item.status !== "skipped" ? "Returned an error" : null,
+    item.ran_at === null ? null : `Ran ${relative(item.ran_at)}`,
+    item.is_error === true && item.status !== "skipped"
+      ? "Returned an error"
+      : null,
   ].filter((n) => n !== null);
 
   return (
@@ -82,7 +87,9 @@ function BatchItem({
               <Checkbox
                 id={id}
                 checked={checked}
-                onCheckedChange={(v) => onChecked(v === true)}
+                onCheckedChange={(v) => {
+                  onChecked(v === true);
+                }}
               />
               {item.operation}
             </label>
@@ -92,7 +99,9 @@ function BatchItem({
           {badges}
         </CardTitle>
         <CardDescription>
-          {[item.note, ...notes].filter(Boolean).join(" · ")}
+          {[item.note, ...notes]
+            .filter((n) => n !== null && n !== "")
+            .join(" · ")}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -120,23 +129,24 @@ export function BatchDetail() {
 
   // Everything gated starts selected; he unticks what he doesn't want.
   useEffect(() => {
-    if (batch && selected === null)
+    if (batch !== undefined && selected === null)
       setSelected(
         new Set(
-          batch.items
-            .filter((i) => selectable(batch, i))
-            .map((i) => i.request_id as string),
+          batch.items.flatMap((i) =>
+            selectable(batch, i) && i.request_id !== null ? [i.request_id] : [],
+          ),
         ),
       );
   }, [batch, selected]);
 
   const picked = selected ?? new Set<string>();
-  const needsPasskey = Boolean(
+  const needsPasskey =
     batch?.items.some(
       (i) =>
-        i.request_id && picked.has(i.request_id) && i.strength === "strong",
-    ),
-  );
+        i.request_id !== null &&
+        picked.has(i.request_id) &&
+        i.strength === "strong",
+    ) === true;
   const gate = usePasskeyGate(needsPasskey);
   // `decide` is hoisted; it runs only on click. A dismissed prompt shows nothing.
   const approve = useAction(() => decide("approved"), {
@@ -144,7 +154,7 @@ export function BatchDetail() {
   });
   const deny = useAction(() => decide("denied"), { describe: errorMessage });
 
-  if (q.isPending || q.isError || !batch) {
+  if (q.isPending || q.isError || batch === undefined) {
     const missing = q.error instanceof ApiError && q.error.status === 404;
     return (
       <DetailPage
@@ -155,7 +165,13 @@ export function BatchDetail() {
             ? "This batch doesn't exist."
             : "The batch couldn’t be loaded."
         }
-        onRetry={missing ? undefined : () => void q.refetch()}
+        {...(missing
+          ? {}
+          : {
+              onRetry: () => {
+                void q.refetch();
+              },
+            })}
       />
     );
   }
@@ -199,18 +215,19 @@ export function BatchDetail() {
   const facts = [
     {
       label: "Requested by",
-      value: batch.client
-        ? `${batch.requested_by} (${batch.client})`
-        : batch.requested_by,
+      value:
+        batch.client === null || batch.client === ""
+          ? batch.requested_by
+          : `${batch.requested_by} (${batch.client})`,
     },
     { label: "Requested", value: absolute(batch.created_at) },
     pending ? { label: "Expires", value: relative(batch.expires_at) } : null,
-    batch.decided_at
-      ? {
+    batch.decided_at === null
+      ? null
+      : {
           label: "Decided",
-          value: `${absolute(batch.decided_at)}${batch.decision_via ? ` via ${batch.decision_via}` : ""}`,
-        }
-      : null,
+          value: `${absolute(batch.decided_at)}${batch.decision_via === null || batch.decision_via === "" ? "" : ` via ${batch.decision_via}`}`,
+        },
   ].filter((item) => item !== null);
 
   return (
@@ -237,8 +254,10 @@ export function BatchDetail() {
               key={item.index}
               batch={batch}
               item={item}
-              checked={item.request_id ? picked.has(item.request_id) : false}
-              onChecked={(v) => item.request_id && toggle(item.request_id, v)}
+              checked={item.request_id !== null && picked.has(item.request_id)}
+              onChecked={(v) => {
+                if (item.request_id !== null) toggle(item.request_id, v);
+              }}
             />
           ))}
         </div>
