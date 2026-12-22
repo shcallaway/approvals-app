@@ -131,10 +131,11 @@ async function callback(
   if (error !== null && error !== "")
     return fail(error === "access_denied" ? "denied" : "provider");
   const code = url.searchParams.get("code");
-  if (!code) return fail("provider");
+  if (code === null || code === "") return fail("provider");
   try {
     const tokens = await exchangeCode(c, code, tx.verifier, callbackPath);
-    if (!tokens.id_token) return fail("provider");
+    if (tokens.id_token === undefined || tokens.id_token === "")
+      return fail("provider");
     const claims = await verifyIdToken(c, tokens.id_token, tx.nonce);
     const session = withTokens(
       {
@@ -184,7 +185,8 @@ async function logout(req: Request): Promise<Response> {
   const s = await readSession(req);
   if (!sameOriginPost(req)) return json({ error: "forbidden origin" }, 403);
   if (s && !csrfOk(req, s)) return json({ error: "invalid csrf token" }, 403);
-  if (s?.rt) await revoke(config(), s.rt);
+  if (s?.rt !== undefined && s.rt !== null && s.rt !== "")
+    await revoke(config(), s.rt);
   return json({ ok: true }, 200, { "set-cookie": clearSessionCookie() });
 }
 

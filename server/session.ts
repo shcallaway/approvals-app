@@ -96,7 +96,7 @@ export async function ensureFresh(
   force = false,
 ): Promise<{ session: Session; updated: boolean } | null> {
   if (!force && s.atExp - now() > minTtl) return { session: s, updated: false };
-  if (!s.rt) {
+  if (s.rt === null || s.rt === "") {
     console.warn("[bff] session ended: no refresh token");
     return null;
   }

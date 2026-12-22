@@ -9,7 +9,8 @@ const SNAPSHOT = new URL(
 );
 const check = process.argv.includes("--check");
 const schemaUrl = process.env.APPROVALS_SCHEMA_URL;
-const response = schemaUrl ? await fetch(schemaUrl) : Bun.file(SNAPSHOT);
+const hasSchemaUrl = schemaUrl !== undefined && schemaUrl !== "";
+const response = hasSchemaUrl ? await fetch(schemaUrl) : Bun.file(SNAPSHOT);
 if (response instanceof Response && !response.ok)
   throw new Error(`schema fetch failed: ${response.status}`);
 const schemaShape = z.object({
@@ -77,7 +78,7 @@ if (check) {
   }
   console.log("contract types up to date");
 } else {
-  if (schemaUrl) {
+  if (hasSchemaUrl) {
     // Do not copy a backend's identifying schema metadata into this repo.
     const snapshot = {
       $schema: schema.$schema,

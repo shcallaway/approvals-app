@@ -186,7 +186,7 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
         <Button
           onClick={save}
           loading={saving && !removing}
-          disabled={slug !== null && text === original}
+          disabled={slug !== null && text === initial}
         >
           {slug === null ? "Add policy" : "Save"}
         </Button>
