@@ -206,7 +206,7 @@ export function BatchDetail() {
     { label: "Requested", value: <Timestamp value={batch.created_at} /> },
     pending
       ? { label: "Expires", value: <Timestamp value={batch.expires_at} /> }
-      : { label: "Outcome", value: requestStatus(batch.status).label },
+      : null,
     batch.decided_at === null
       ? null
       : { label: "Decided", value: <Timestamp value={batch.decided_at} /> },
@@ -218,7 +218,7 @@ export function BatchDetail() {
   return (
     <DetailPage
       title={batch.title}
-      state={requestStatus(batch.status).tone}
+      state={requestStatus(batch.status)}
       facts={facts}
     >
       {pending && batch.judge_flagged > 0 && (

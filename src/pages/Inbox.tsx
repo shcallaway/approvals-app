@@ -38,7 +38,12 @@ import {
   useNow,
   useRecentRequests,
 } from "../lib/autoApprove";
-import { plural, requestStatus, splitOperation } from "../lib/format";
+import {
+  plural,
+  type RequestStatus,
+  requestStatus,
+  splitOperation,
+} from "../lib/format";
 import { assertFor } from "../lib/passkey";
 import { usePasskeys } from "../lib/passkeys";
 import { usePending } from "../lib/pending";
@@ -159,6 +164,26 @@ function FirstPasskeyNotice() {
   );
 }
 
+/** The one request row, in "Ran on their own" and in Recent alike. */
+function requestRow(row: {
+  id: string;
+  kind: "batch" | "request";
+  title: string;
+  source: string;
+  requestedBy: string;
+  status: RequestStatus;
+  at: string;
+}) {
+  return {
+    id: `${row.kind}:${row.id}`,
+    title: row.title,
+    description: `${row.source} · ${row.requestedBy}`,
+    status: requestStatus(row.status),
+    timestamps: [{ at: row.at }],
+    to: row.kind === "batch" ? `/b/${row.id}` : `/r/${row.id}`,
+  };
+}
+
 function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
   const { query, window } = live;
   if (window === null || query.data === undefined) return null;
@@ -166,22 +191,26 @@ function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
     ...query.data.recent_batches
       .filter((b) => b.window_id === window.id)
       .map((row) => ({
-        id: `batch:${row.id}`,
+        id: row.id,
+        kind: "batch" as const,
         title: row.title,
-        to: `/b/${row.id}`,
-        description: `${plural(row.items.length, "item")}, each reviewed`,
-        timestamp: row.created_at,
+        source: plural(row.items.length, "item"),
+        requestedBy: row.requested_by,
+        status: row.status,
+        at: row.created_at,
       })),
     ...query.data.recent
       .filter((c) => c.window_id === window.id)
       .map((row) => ({
-        id: `call:${row.id}`,
+        id: row.id,
+        kind: "request" as const,
         title: splitOperation(row.operation)[1],
-        to: `/r/${row.id}`,
-        description: row.judge_reason ?? `${row.slug} · ${row.requested_by}`,
-        timestamp: row.created_at,
+        source: row.slug,
+        requestedBy: row.requested_by,
+        status: "done" as const,
+        at: row.created_at,
       })),
-  ].toSorted((a, b) => b.timestamp.localeCompare(a.timestamp));
+  ].toSorted((a, b) => b.at.localeCompare(a.at));
   if (ran.length === 0) return null;
   return (
     <section>
@@ -193,30 +222,24 @@ function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
       <ResourceList
         aria-label="Ran on their own"
         linkAs={Link}
-        items={ran
-          .slice(0, AUTO_RAN_PREVIEW_LIMIT)
-          .map(({ timestamp, ...row }) => ({
-            ...row,
-            timestamps: [{ at: timestamp }],
-          }))}
+        items={ran.slice(0, AUTO_RAN_PREVIEW_LIMIT).map(requestRow)}
       />
     </section>
   );
 }
 
 function historyItems(items: Item[]) {
-  return items.map((item) => {
-    const { label, tone } = requestStatus(item.status);
-    return {
+  return items.map((item) =>
+    requestRow({
       id: item.id,
+      kind: item.kind,
       title: titleOf(item),
-      description: `${sourceOf(item)} · ${item.requested_by}`,
-      status: tone,
-      meta: [label],
-      timestamps: [{ at: item.decided_at ?? item.created_at }],
-      to: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
-    };
-  });
+      source: sourceOf(item),
+      requestedBy: item.requested_by,
+      status: item.status,
+      at: item.decided_at ?? item.created_at,
+    }),
+  );
 }
 
 function pageStatus(q: {

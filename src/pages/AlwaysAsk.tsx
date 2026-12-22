@@ -121,7 +121,7 @@ function descriptionProps(
 ): { description?: string } {
   if (strong) return { description: "Every tool asks, with your passkey." };
   if (toolsStatus === "ok")
-    return { description: plural(effectivePins, "effective pin") };
+    return { description: `${effectivePins} always ask` };
   return {};
 }
 
@@ -131,39 +131,17 @@ interface RowContext {
   toggle: (tool: PinTool, on: boolean) => void;
 }
 
-function rowActions(tool: PinTool, ctx: RowContext): Partial<ResourceListItem> {
-  const { strong, toggle } = ctx;
-  if (strong) return {};
-  if (!tool.pinned)
-    return {
-      action: {
-        label: "Always ask",
-        loading: ctx.busy === tool.name,
-        onClick: () => {
-          toggle(tool, true);
-        },
-      },
-    };
-  const hasGlob = tool.pinned_by.some((p) => p.kind === "glob");
-  const name = tool.title ?? tool.name;
+function rowToggle(tool: PinTool, ctx: RowContext): Partial<ResourceListItem> {
+  if (ctx.strong) return {};
   return {
-    menu: [
-      {
-        label: "Stop asking",
-        onSelect: () => {
-          toggle(tool, false);
-        },
-        ...(hasGlob
-          ? {}
-          : {
-              confirm: {
-                title: `Stop asking about ${name}?`,
-                description: "You'll confirm with Face ID.",
-                confirmLabel: "Stop asking",
-              },
-            }),
+    toggle: {
+      label: "Always ask",
+      checked: tool.pinned,
+      disabled: ctx.busy !== null,
+      onChange: (on) => {
+        ctx.toggle(tool, on);
       },
-    ],
+    },
   };
 }
 
@@ -172,7 +150,6 @@ function toolItem(tool: PinTool, ctx: RowContext): ResourceListItem {
   const glob = tool.pinned_by.find((p) => p.kind === "glob");
   const idle = tool.pinned && tool.held === "never" && !strong;
   const note = [
-    !strong && tool.pinned ? "Always asks me" : null,
     !strong && glob ? `via ${glob.pattern}` : null,
     idle ? "No effect yet: runs without asking today" : null,
     tool.description === "" ? null : tool.description,
@@ -183,7 +160,7 @@ function toolItem(tool: PinTool, ctx: RowContext): ResourceListItem {
     id: tool.name,
     title: tool.title ?? tool.name,
     ...(note === "" ? {} : { description: note }),
-    ...rowActions(tool, ctx),
+    ...rowToggle(tool, ctx),
   };
 }
 
