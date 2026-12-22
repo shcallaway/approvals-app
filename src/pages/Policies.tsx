@@ -23,9 +23,11 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
+import type { z } from "zod";
 
-import type { ApprovalPolicy, PolicyList } from "../gen/api.gen";
-import { api, errorMessage } from "../lib/api";
+import type { ApprovalPolicySchema } from "../gen/schemas.gen";
+import { PolicyListSchema } from "../gen/schemas.gen";
+import { api, errorMessage, send } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";
 
@@ -35,6 +37,8 @@ const TEMPLATE = JSON.stringify(
   null,
   2,
 );
+
+type ApprovalPolicy = z.output<typeof ApprovalPolicySchema>;
 
 const DEFAULT: Record<ApprovalPolicy["default"], string> = {
   none: "Nothing gated by default",
@@ -105,7 +109,7 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
     setSaving(true);
     try {
       const assertion = await stepUp("policy");
-      await api(`/policies/${encodeURIComponent(target)}`, {
+      await send(`/policies/${encodeURIComponent(target)}`, {
         method: "POST",
         body: { policy: body, assertion },
       });
@@ -211,7 +215,7 @@ export function Policies() {
   const isNew = useMatch("/policies/new") !== null;
   const q = useQuery({
     queryKey: ["policies"],
-    queryFn: () => api<PolicyList>("/policies"),
+    queryFn: () => api("/policies", PolicyListSchema),
   });
   if (q.isPending || q.isError)
     return (

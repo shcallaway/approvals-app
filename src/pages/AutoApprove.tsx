@@ -23,6 +23,7 @@ import { PasskeyNotice } from "@/components/PasskeyNotice";
 import { ServerPicker } from "@/components/ServerPicker";
 
 import type { AutoApproveState, AutoApproveWindow } from "../gen/api.gen";
+import { AutoApproveStateSchema } from "../gen/schemas.gen";
 import { api, errorMessage } from "../lib/api";
 import {
   AUTO_APPROVE_KEY,
@@ -179,7 +180,7 @@ function ModePicker({
     try {
       const assertion = await stepUp("auto-approve");
       // The gateway replaces the old window in the same transaction as saving.
-      const next = await api<AutoApproveState>("/auto-approve", {
+      const next = await api("/auto-approve", AutoApproveStateSchema, {
         method: "POST",
         body: {
           kind,

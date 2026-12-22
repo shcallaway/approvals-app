@@ -18,7 +18,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { PinSetResult } from "../gen/api.gen";
+import { PinSetResultSchema } from "../gen/schemas.gen";
 import { api, errorMessage } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";
@@ -239,7 +239,7 @@ export function AlwaysAskServer() {
     try {
       // Pinning tightens; only turning a switch off asks for Face ID.
       const assertion = pinned ? undefined : await stepUp("pins");
-      await api<PinSetResult>("/pins", {
+      await api("/pins", PinSetResultSchema, {
         method: "POST",
         body: {
           server: slug,

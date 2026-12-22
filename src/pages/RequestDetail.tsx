@@ -1,7 +1,4 @@
-import type {
-  ApprovalRequest,
-  DecisionResult,
-} from "@shcallaway/approvals-protocol";
+import type { ApprovalRequest } from "@shcallaway/approvals-protocol";
 import {
   ActionBar,
   ActionMessage,
@@ -19,6 +16,10 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
 
+import {
+  ApprovalRequestSchema,
+  DecisionResultSchema,
+} from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
 import { absolute, relative, splitOperation, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
@@ -64,7 +65,8 @@ export function RequestDetail() {
   const queryClient = useQueryClient();
   const q = useQuery({
     queryKey: ["request", id],
-    queryFn: () => api<ApprovalRequest>(`/requests/${encodeURIComponent(id)}`),
+    queryFn: () =>
+      api(`/requests/${encodeURIComponent(id)}`, ApprovalRequestSchema),
     refetchInterval: (query) =>
       query.state.data?.status === "approved" ||
       query.state.data?.status === "executing"
@@ -115,7 +117,7 @@ export function RequestDetail() {
         decision === "approved" && r.passkey_required
           ? await assertFor(`${path}/options`)
           : undefined;
-      await api<DecisionResult>(`${path}/decision`, {
+      await api(`${path}/decision`, DecisionResultSchema, {
         method: "POST",
         body: { decision, assertion },
       });

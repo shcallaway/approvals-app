@@ -1,7 +1,6 @@
 import type {
   ApprovalBatch,
   ApprovalBatchItem,
-  DecisionResult,
 } from "@shcallaway/approvals-protocol";
 import {
   ActionBar,
@@ -29,6 +28,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
 
+import { ApprovalBatchSchema, DecisionResultSchema } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
 import { absolute, plural, relative, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
@@ -121,7 +121,8 @@ export function BatchDetail() {
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const q = useQuery({
     queryKey: ["batch", id],
-    queryFn: () => api<ApprovalBatch>(`/batches/${encodeURIComponent(id)}`),
+    queryFn: () =>
+      api(`/batches/${encodeURIComponent(id)}`, ApprovalBatchSchema),
     refetchInterval: (query) =>
       query.state.data?.status === "running" ? 3_000 : false,
   });
@@ -187,7 +188,7 @@ export function BatchDetail() {
         decision === "approved" && needsPasskey
           ? await assertFor(`${path}/options`, { itemIds })
           : undefined;
-      await api<DecisionResult>(`${path}/decision`, {
+      await api(`${path}/decision`, DecisionResultSchema, {
         method: "POST",
         body:
           decision === "approved"

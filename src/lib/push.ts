@@ -1,5 +1,10 @@
 /** Web Push uses one subscription per browser profile and app origin. */
-import type { PushDevices, PushResult, PushVapidKey } from "../gen/api.gen";
+import type { PushDevices, PushResult } from "../gen/api.gen";
+import {
+  PushDevicesSchema,
+  PushResultSchema,
+  PushVapidKeySchema,
+} from "../gen/schemas.gen";
 import { api } from "./api";
 
 const isStandalone = () =>
@@ -76,7 +81,7 @@ async function readBrowserPush(
   if (Notification.permission === "denied") return { state: "blocked" };
 
   const [vapid] = await Promise.all([
-    api<PushVapidKey>("/push/vapid-key"),
+    api("/push/vapid-key", PushVapidKeySchema),
     navigator.serviceWorker.register("/sw.js"),
   ]);
   const { pushManager: manager } = await navigator.serviceWorker.ready;
@@ -106,7 +111,7 @@ async function readBrowserPush(
 }
 
 export async function readPushSettings() {
-  const { devices } = await api<PushDevices>("/push/subscriptions");
+  const { devices } = await api("/push/subscriptions", PushDevicesSchema);
   return { devices, browser: await readBrowserPush(devices) };
 }
 
@@ -142,7 +147,7 @@ export async function enablePush({
     keys.auth === ""
   )
     throw new Error("The browser returned an incomplete subscription.");
-  await api<PushResult>("/push/subscriptions", {
+  await api("/push/subscriptions", PushResultSchema, {
     method: "POST",
     body: {
       endpoint,
@@ -153,7 +158,7 @@ export async function enablePush({
 }
 
 export async function disablePush(sub: PushSubscription): Promise<void> {
-  await api<PushResult>("/push/subscriptions/delete", {
+  await api("/push/subscriptions/delete", PushResultSchema, {
     method: "POST",
     body: { endpoint: sub.endpoint },
   });
@@ -161,7 +166,7 @@ export async function disablePush(sub: PushSubscription): Promise<void> {
 }
 
 export async function sendTestPush(sub: PushSubscription): Promise<PushResult> {
-  const result = await api<PushResult>("/push/test", {
+  const result = await api("/push/test", PushResultSchema, {
     method: "POST",
     body: { endpoint: sub.endpoint },
   });

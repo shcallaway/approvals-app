@@ -33,6 +33,7 @@ import { InboxIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useTurnOff } from "../components/AutoApprove";
+import { BulkDecisionResultSchema } from "../gen/schemas.gen";
 import { api } from "../lib/api";
 import {
   countdown,
@@ -286,7 +287,7 @@ export function Inbox() {
               items: bulk,
             })
           : undefined;
-      const result = await api<BulkDecisionResult>("/decisions", {
+      const result = await api("/decisions", BulkDecisionResultSchema, {
         method: "POST",
         body: { decision: verdict, items: bulk, assertion },
       });

@@ -25,7 +25,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { Passkey, PasskeyList } from "../gen/api.gen";
-import { api, errorMessage } from "../lib/api";
+import { PasskeyListSchema } from "../gen/schemas.gen";
+import { api, errorMessage, send } from "../lib/api";
 import { absolute, relative } from "../lib/format";
 import { registerPasskey, stepUp, usableHere } from "../lib/passkey";
 
@@ -39,7 +40,7 @@ export function Passkeys() {
   const queryClient = useQueryClient();
   const q = useQuery({
     queryKey: ["passkeys"],
-    queryFn: () => api<PasskeyList>("/passkeys"),
+    queryFn: () => api("/passkeys", PasskeyListSchema),
   });
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
@@ -70,7 +71,7 @@ export function Passkeys() {
     setError(null);
     try {
       const assertion = await stepUp("passkey-delete");
-      await api(`/passkeys/${encodeURIComponent(p.id)}/delete`, {
+      await send(`/passkeys/${encodeURIComponent(p.id)}/delete`, {
         method: "POST",
         body: { assertion },
       });

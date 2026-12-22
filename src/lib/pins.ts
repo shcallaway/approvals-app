@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { PinsList, PinsServerDetail } from "../gen/api.gen";
+import type { PinsServerDetail } from "../gen/api.gen";
+import { PinsListSchema, PinsServerDetailSchema } from "../gen/schemas.gen";
 import { api } from "./api";
 
 export const PINS_KEY = ["pins"] as const;
@@ -11,14 +12,15 @@ export type PinTool = PinsServerDetail["tools"][number];
 export function usePins() {
   return useQuery({
     queryKey: PINS_KEY,
-    queryFn: () => api<PinsList>("/pins"),
+    queryFn: () => api("/pins", PinsListSchema),
   });
 }
 
 export function usePinServer(slug: string) {
   return useQuery({
     queryKey: pinServerKey(slug),
-    queryFn: () => api<PinsServerDetail>(`/pins/${encodeURIComponent(slug)}`),
+    queryFn: () =>
+      api(`/pins/${encodeURIComponent(slug)}`, PinsServerDetailSchema),
   });
 }
 
