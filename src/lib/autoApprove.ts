@@ -52,7 +52,7 @@ export function useLiveMode() {
   const winId = win?.id;
 
   useEffect(() => {
-    if (!expired || !winId) return;
+    if (!expired || winId === undefined) return;
     void queryClient.invalidateQueries({ queryKey: AUTO_APPROVE_KEY });
   }, [expired, winId, queryClient]);
 
@@ -67,7 +67,9 @@ export function useNow(active: boolean): number {
   useEffect(() => {
     if (!active) return;
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
     return () => clearInterval(t);
   }, [active]);
   return now;

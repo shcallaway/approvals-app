@@ -12,21 +12,22 @@ export const isIOS = () =>
 
 function deviceLabel(): string {
   const ua = navigator.userAgent;
-  if (isIOS()) return /iPhone/.test(ua) ? "iPhone" : "iPad";
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Chrome\//.test(ua)
-        ? "Chrome"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : "Browser";
-  if (/Android/.test(ua)) return `${browser} on Android`;
-  if (/Macintosh/.test(ua)) return `${browser} on Mac`;
-  if (/Windows/.test(ua)) return `${browser} on Windows`;
-  if (/Linux/.test(ua)) return `${browser} on Linux`;
+  if (isIOS()) return ua.includes("iPhone") ? "iPhone" : "iPad";
+  const browser = browserName(ua);
+  if (ua.includes("Android")) return `${browser} on Android`;
+  if (ua.includes("Macintosh")) return `${browser} on Mac`;
+  if (ua.includes("Windows")) return `${browser} on Windows`;
+  if (ua.includes("Linux")) return `${browser} on Linux`;
   return browser;
+}
+
+/** Order matters: Edge and Chrome user agents also contain "Safari/". */
+function browserName(ua: string): string {
+  if (ua.includes("Edg/")) return "Edge";
+  if (ua.includes("Firefox/")) return "Firefox";
+  if (ua.includes("Chrome/")) return "Chrome";
+  if (ua.includes("Safari/")) return "Safari";
+  return "Browser";
 }
 
 const supported = () =>
@@ -37,9 +38,9 @@ const supported = () =>
 
 export function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
-  void navigator.serviceWorker
-    .register("/sw.js")
-    .catch((err) => console.warn("service worker registration failed", err));
+  void navigator.serviceWorker.register("/sw.js").catch((err: unknown) => {
+    console.warn("service worker registration failed", err);
+  });
 }
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {

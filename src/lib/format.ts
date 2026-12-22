@@ -11,7 +11,7 @@ const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
 ];
 
 export function relative(iso: string | null | undefined): string {
-  if (!iso) return "";
+  if (iso === null || iso === undefined || iso === "") return "";
   const diff = new Date(iso).getTime() - Date.now();
   for (const [unit, ms] of UNITS)
     if (Math.abs(diff) >= ms) return rtf.format(Math.round(diff / ms), unit);
@@ -19,7 +19,7 @@ export function relative(iso: string | null | undefined): string {
 }
 
 export function absolute(iso: string | null | undefined): string {
-  if (!iso) return "";
+  if (iso === null || iso === undefined || iso === "") return "";
   return new Date(iso).toLocaleString(undefined, {
     month: "short",
     day: "numeric",
@@ -31,7 +31,7 @@ export function absolute(iso: string | null | undefined): string {
 type Status = ApprovalRequest["status"] | ApprovalBatch["status"];
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
-const STATUS: Record<Status, [string, BadgeVariant]> = {
+const STATUS = {
   pending: ["Pending", "default"],
   approved: ["Approved", "secondary"],
   executing: ["Running", "secondary"],
@@ -43,11 +43,14 @@ const STATUS: Record<Status, [string, BadgeVariant]> = {
   expired: ["Expired", "outline"],
   skipped: ["Skipped", "outline"],
   shadow: ["Shadow", "outline"],
-};
+} satisfies Record<Status, [string, BadgeVariant]>;
+const STATUS_BY_NAME: ReadonlyMap<string, [string, BadgeVariant]> = new Map(
+  Object.entries(STATUS),
+);
 
 /** Label and gui `Badge` variant for a request or batch status. */
 export function statusBadge(status: Status): [string, BadgeVariant] {
-  return STATUS[status] ?? [status, "outline"];
+  return STATUS_BY_NAME.get(status) ?? [status, "outline"];
 }
 
 /** "obsidian:vault_write_note" -> ["obsidian", "vault_write_note"] */
