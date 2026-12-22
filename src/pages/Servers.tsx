@@ -106,7 +106,6 @@ export function ServerDetail() {
     <SettingsPage
       title={slug}
       description={serverSummary(entry)}
-      menuLabel="this server"
       {...(policy === undefined
         ? {}
         : {
