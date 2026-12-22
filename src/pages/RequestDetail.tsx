@@ -8,6 +8,7 @@ import {
   DetailPage,
   TextLink,
   useAction,
+  Timestamp,
 } from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -21,7 +22,7 @@ import {
   DecisionResultSchema,
 } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { absolute, relative, splitOperation } from "../lib/format";
+import { splitOperation } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
@@ -38,8 +39,10 @@ function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
           ? r.requested_by
           : `${r.requested_by} (${r.client})`,
     },
-    { label: "Requested", value: absolute(r.created_at) },
-    pending ? { label: "Expires", value: relative(r.expires_at) } : null,
+    { label: "Requested", value: <Timestamp value={r.created_at} /> },
+    pending
+      ? { label: "Expires", value: <Timestamp value={r.expires_at} /> }
+      : null,
     {
       label: "Approval",
       value: r.passkey_required ? "Passkey" : "Tap",
@@ -48,7 +51,14 @@ function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
       ? null
       : {
           label: "Decided",
-          value: `${absolute(r.decided_at)}${r.decision_via === null || r.decision_via === "" ? "" : ` via ${r.decision_via}`}`,
+          value: (
+            <>
+              <Timestamp value={r.decided_at} />
+              {r.decision_via === null || r.decision_via === ""
+                ? ""
+                : ` via ${r.decision_via}`}
+            </>
+          ),
         },
     r.read_only !== null
       ? { label: "Read only", value: r.read_only ? "Yes" : "No" }

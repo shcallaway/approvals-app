@@ -4,31 +4,6 @@ import type {
 } from "@shcallaway/approvals-protocol";
 import type { Status } from "@shcallaway/gui";
 
-const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-  ["day", 86_400_000],
-  ["hour", 3_600_000],
-  ["minute", 60_000],
-];
-
-export function relative(iso: string | null | undefined): string {
-  if (iso === null || iso === undefined || iso === "") return "";
-  const diff = new Date(iso).getTime() - Date.now();
-  for (const [unit, ms] of UNITS)
-    if (Math.abs(diff) >= ms) return rtf.format(Math.round(diff / ms), unit);
-  return diff >= 0 ? "in under a minute" : "just now";
-}
-
-export function absolute(iso: string | null | undefined): string {
-  if (iso === null || iso === undefined || iso === "") return "";
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 export type RequestStatus = ApprovalRequest["status"] | ApprovalBatch["status"];
 
 /** Words for a request or batch status; `tone` is set only where gui's fixed status set has a match. */

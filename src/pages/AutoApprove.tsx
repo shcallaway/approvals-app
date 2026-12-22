@@ -1,18 +1,14 @@
 import {
-  ActionBar,
   ActionMessage,
-  Alert,
-  AlertActions,
-  Badge,
-  Button,
+  ChoiceGroup,
   Field,
+  FormActions,
   isUserCancel,
   Page,
   Select,
   SettingsSection,
+  StatusLine,
   TextLink,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -83,38 +79,6 @@ function loadStatus(q: {
 }): "loading" | "error" | "ready" {
   if (q.isPending) return "loading";
   return q.isError ? "error" : "ready";
-}
-
-/** The running window, with the one action that ends it. */
-function LiveWindowSummary({
-  window,
-  busy,
-  turningOff,
-  turnOff,
-  error,
-}: {
-  window: AutoApproveWindow;
-  busy: boolean;
-  turningOff: boolean;
-  turnOff: () => Promise<void>;
-  error: string | null;
-}) {
-  return (
-    <Alert tone="info">
-      <LiveWindowStatus window={window} />
-      <AlertActions>
-        <Button
-          variant="outline"
-          loading={turningOff}
-          disabled={busy}
-          onClick={() => void turnOff()}
-        >
-          Turn off
-        </Button>
-      </AlertActions>
-      <ActionMessage tone="error">{error}</ActionMessage>
-    </Alert>
-  );
 }
 
 function ModePicker({
@@ -204,13 +168,10 @@ function ModePicker({
     }
   }
 
-  const description = MODES.find((m) => m.mode === mode)?.description;
-
   return (
     <>
       <SettingsSection title="Mode">
-        <ToggleGroup
-          type="single"
+        <ChoiceGroup
           aria-label="Mode"
           value={mode}
           disabled={busy || turningOff}
@@ -221,15 +182,15 @@ function ModePicker({
             if (next.mode === "manual") setDurationDraft(undefined);
             setMode(next.mode);
           }}
-        >
-          {MODES.map((m) => (
-            <ToggleGroupItem key={m.mode} value={m.mode}>
-              {MODE_TITLES[m.mode]}
-              {liveMode === m.mode && <Badge>On</Badge>}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <p className="text-sm text-muted-foreground">{description}</p>
+          options={MODES.map((m) => ({
+            value: m.mode,
+            label:
+              liveMode === m.mode
+                ? `${MODE_TITLES[m.mode]} (on now)`
+                : MODE_TITLES[m.mode],
+            description: m.description,
+          }))}
+        />
         {configuring && (
           <Field label="Duration">
             <Select
@@ -256,38 +217,44 @@ function ModePicker({
       </SettingsSection>
 
       {window !== null && (
-        <LiveWindowSummary
-          window={window}
-          busy={busy}
-          turningOff={turningOff}
-          turnOff={turnOff}
-          error={turnOffError}
-        />
+        <>
+          <StatusLine
+            status="ok"
+            action={{
+              label: turningOff ? "Turning off…" : "Turn off",
+              onClick: () => {
+                if (!busy && !turningOff) void turnOff();
+              },
+            }}
+          >
+            <LiveWindowStatus window={window} />
+          </StatusLine>
+          <ActionMessage tone="error">{turnOffError}</ActionMessage>
+        </>
       )}
 
       {configuring && (
         <>
           <SettingsSection title="Server scope">
-            <ToggleGroup
-              type="single"
+            <ChoiceGroup
               aria-label="Server scope"
               value={listed ? "selected" : "all"}
               disabled={busy || turningOff}
               onValueChange={(value) => {
-                if (!value) return;
                 setScope({
                   ...scope,
                   [kind]: value === "selected" ? "selected" : "all",
                 });
               }}
-            >
-              <ToggleGroupItem value="all">
-                All servers (including ones added later)
-              </ToggleGroupItem>
-              <ToggleGroupItem value="selected">
-                Only these servers…
-              </ToggleGroupItem>
-            </ToggleGroup>
+              options={[
+                {
+                  value: "all",
+                  label: "All servers",
+                  description: "Including ones added later.",
+                },
+                { value: "selected", label: "Only these servers" },
+              ]}
+            />
             {listed &&
               (servers.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
@@ -315,16 +282,12 @@ function ModePicker({
                 Pick at least one server.
               </p>
             )}
-            <ActionBar>
-              <Button
-                loading={busy}
-                disabled={turningOff || needsServers || noPasskey}
-                onClick={() => void turnOn()}
-              >
-                {window === null ? "Start" : `Switch to ${MODE_TITLES[mode]}`}{" "}
-                (Face ID)
-              </Button>
-            </ActionBar>
+            <FormActions
+              submitLabel={`${window === null ? "Start" : `Switch to ${MODE_TITLES[mode]}`} (Face ID)`}
+              submitting={busy}
+              submitDisabled={turningOff || needsServers || noPasskey}
+              onSubmit={() => void turnOn()}
+            />
           </div>
         </>
       )}

@@ -1,9 +1,8 @@
 import {
-  ActionBar,
+  FormActions,
   ActionMessage,
   Button,
   Code,
-  ConfirmDialog,
   EmptyState,
   Field,
   FormPage,
@@ -94,7 +93,6 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
   }
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState(false);
   const target = slug ?? name.trim();
 
   async function submit(body: unknown) {
@@ -111,7 +109,6 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
     } catch (err) {
       // A dismissed passkey prompt is not an error.
       if (!isUserCancel(err)) setError(errorMessage(err));
-      setRemoving(false);
     } finally {
       setSaving(false);
     }
@@ -164,38 +161,31 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
         />
       </Field>
       <ActionMessage tone="error">{error}</ActionMessage>
-      <ActionBar>
-        <Button asChild variant="outline">
-          <Link to="/policies">Cancel</Link>
-        </Button>
-        {slug !== null && (
-          <Button
-            variant="outline"
-            disabled={saving}
-            onClick={() => {
-              setRemoving(true);
-            }}
-          >
-            Remove policy
-          </Button>
-        )}
-        <Button
-          onClick={save}
-          loading={saving && !removing}
-          disabled={slug !== null && text === initial}
-        >
-          {slug === null ? "Add policy" : "Save"}
-        </Button>
-      </ActionBar>
-      <ConfirmDialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title={`Remove the ${slug} policy?`}
-        description="Calls to this server stop being gated. You'll confirm with a passkey first."
-        confirmLabel="Remove"
-        destructive
-        loading={saving && removing}
-        onConfirm={() => void submit(null)}
+      <FormActions
+        submitLabel={slug === null ? "Add policy" : "Save"}
+        submitting={saving}
+        submitDisabled={slug !== null && text === initial}
+        onSubmit={save}
+        onCancel={() => {
+          void navigate("/policies");
+        }}
+        menuLabel="this policy"
+        {...(slug === null
+          ? {}
+          : {
+              menu: [
+                {
+                  label: "Remove policy",
+                  onSelect: () => void submit(null),
+                  confirm: {
+                    title: `Remove the ${slug} policy?`,
+                    description:
+                      "Calls to this server stop being gated. You'll confirm with a passkey first.",
+                    confirmLabel: "Remove",
+                  },
+                },
+              ],
+            })}
       />
     </FormPage>
   );
