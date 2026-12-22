@@ -270,7 +270,6 @@ function Editor({
     <FormPage
       title={slug ?? "New policy"}
       {...(slug === null ? {} : { description: describe(policy) })}
-      menuLabel="this policy"
       {...(slug === null
         ? {}
         : {

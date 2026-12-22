@@ -128,7 +128,7 @@ export function Notifications() {
               id: device.fingerprint,
               title: device.label,
               ...(current === device.fingerprint
-                ? { badge: "This browser" }
+                ? { meta: ["This browser"] }
                 : {}),
               timestamps: [{ label: "Added", at: device.created_at }],
             }))}

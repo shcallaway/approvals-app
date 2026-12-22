@@ -7,28 +7,24 @@ import type { Status } from "@shcallaway/gui";
 export type RequestStatus = ApprovalRequest["status"] | ApprovalBatch["status"];
 
 /**
- * A request or batch status as gui's fixed tone plus the domain word
- * ("Done", "Denied"). It is a gui `StatusValue`: pass it straight to a badge,
- * a list row's `status` or a detail page's `state`, and show it nowhere else.
+ * A request or batch status as one of gui's five fixed statuses. gui owns the
+ * words and shows nothing for `ok` (approved, done), so the app has no wording.
  */
-const STATUS: Record<RequestStatus, { label: string; tone: Status }> = {
-  pending: { label: "Pending", tone: "pending" },
-  approved: { label: "Approved", tone: "ok" },
-  executing: { label: "Running", tone: "pending" },
-  running: { label: "Running", tone: "pending" },
-  done: { label: "Done", tone: "ok" },
-  partial: { label: "Partly done", tone: "attention" },
-  failed: { label: "Failed", tone: "failing" },
-  denied: { label: "Denied", tone: "off" },
-  expired: { label: "Expired", tone: "off" },
-  skipped: { label: "Skipped", tone: "off" },
-  shadow: { label: "Shadow", tone: "off" },
+const STATUS: Record<RequestStatus, Status> = {
+  pending: "pending",
+  approved: "ok",
+  executing: "pending",
+  running: "pending",
+  done: "ok",
+  partial: "attention",
+  failed: "failing",
+  denied: "off",
+  expired: "off",
+  skipped: "off",
+  shadow: "off",
 };
 
-export function requestStatus(status: RequestStatus): {
-  label: string;
-  tone: Status;
-} {
+export function requestStatus(status: RequestStatus): Status {
   return STATUS[status];
 }
 

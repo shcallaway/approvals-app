@@ -185,7 +185,7 @@ export function Passkeys() {
               void add();
             }}
           >
-            <Field label="Name" optional>
+            <Field label="Name (optional)">
               <Input
                 value={name}
                 maxLength={80}
