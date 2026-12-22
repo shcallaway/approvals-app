@@ -10,7 +10,6 @@ import {
   FormActions,
   Input,
   isUserCancel,
-  Label,
   Select,
   Textarea,
 } from "@shcallaway/gui";
@@ -209,14 +208,19 @@ function withoutPins(policy: ApprovalPolicy) {
   );
 }
 
+const NO_CHOICES: string[] = [];
+
 /** The one policy form for a server: what is gated, how it is approved, tool rules. */
 export function PolicyForm({
   slug,
   exists,
   initial,
+  choices = NO_CHOICES,
 }: {
-  /** The server; null on the add page, which asks for the name. */
+  /** The server; null on the add page, which asks which server. */
   slug: string | null;
+  /** On the add page: the servers that have no policy yet. */
+  choices?: string[];
   /** Whether the server already has a saved policy. */
   exists: boolean;
   initial: ApprovalPolicy;
@@ -267,7 +271,7 @@ export function PolicyForm({
   function save() {
     setNotice(null);
     if (!SLUG.test(target)) {
-      setError("Server slug: lowercase letters, digits and dashes.");
+      setError("Choose a server.");
       return;
     }
     if (draft !== null && !draft.valid) {
@@ -291,17 +295,20 @@ export function PolicyForm({
   return (
     <>
       {slug === null && (
-        <Field label="Server slug">
-          <Input
+        <Field label="Server">
+          <Select
             value={name}
-            maxLength={64}
-            placeholder="obsidian"
-            autoCapitalize="none"
-            spellCheck={false}
             onChange={(e) => {
               setName(e.target.value);
             }}
-          />
+          >
+            <option value="">Choose a server</option>
+            {choices.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
         </Field>
       )}
       <Field
@@ -336,9 +343,8 @@ export function PolicyForm({
         </Select>
       </Field>
       {policy.strength === "any" && (
-        <div className="flex items-center gap-2">
+        <Field label="Allow approving from Discord">
           <Checkbox
-            id="policy-discord"
             checked={discord}
             onCheckedChange={(on) => {
               setPolicy({
@@ -349,8 +355,7 @@ export function PolicyForm({
               });
             }}
           />
-          <Label htmlFor="policy-discord">Allow approving from Discord</Label>
-        </div>
+        </Field>
       )}
       <PolicyRules
         rows={state.rows}

@@ -62,13 +62,32 @@ export function Servers() {
   );
 }
 
-/** Add a rule for a server by name. */
+/** Add a rule for a server that has none yet. */
 export function NewServerRule() {
+  const { servers, isPending, isError, refetch } = useServers();
+  const choices = servers
+    .filter((s) => s.policy === undefined)
+    .map((s) => s.slug);
+  let status: "loading" | "error" | "ready" = "ready";
+  if (isPending) status = "loading";
+  else if (isError) status = "error";
   return (
-    <SettingsPage title="Add server rule">
-      <SettingsSection title="Policy">
-        <PolicyForm slug={null} exists={false} initial={NEW_POLICY} />
-      </SettingsSection>
+    <SettingsPage
+      title="Add server rule"
+      status={status}
+      error="Servers couldn’t be loaded."
+      onRetry={refetch}
+    >
+      {choices.length === 0 ? (
+        <EmptyState title="Every server already has a rule." />
+      ) : (
+        <PolicyForm
+          slug={null}
+          exists={false}
+          initial={NEW_POLICY}
+          choices={choices}
+        />
+      )}
     </SettingsPage>
   );
 }
