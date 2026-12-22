@@ -1,13 +1,15 @@
 import {
   ActionMessage,
   ConfirmDialog,
+  EmptyState,
+  Input,
   isUserCancel,
-  ListPage,
+  LoadingState,
+  ResourceList,
   type ResourceListItem,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
 
 import { PinSetResultSchema } from "../gen/schemas.gen";
 import { api, errorMessage } from "../lib/api";
@@ -20,85 +22,7 @@ import {
   pinnedFirst,
   pinServerKey,
   usePinServer,
-  usePins,
 } from "../lib/pins";
-
-type ListStatus = "loading" | "error" | "empty" | "no-results" | "ready";
-
-function pinsStatus(
-  pins: { isPending: boolean; isError: boolean },
-  total: number,
-  shown: number,
-): ListStatus {
-  if (pins.isPending) return "loading";
-  if (pins.isError) return "error";
-  if (total === 0) return "empty";
-  return shown === 0 ? "no-results" : "ready";
-}
-
-function serverStatus(
-  isPending: boolean,
-  unavailable: boolean,
-  shown: number,
-): ListStatus {
-  if (isPending) return "loading";
-  if (unavailable) return "error";
-  return shown === 0 ? "no-results" : "ready";
-}
-
-function serverSummary(s: {
-  strong: boolean;
-  pinned_count: number | null;
-  rules: unknown[];
-}): string {
-  if (s.strong) return "Every tool asks, with your passkey";
-  if (s.pinned_count !== null)
-    return s.pinned_count === 0 ? "None pinned" : `${s.pinned_count} pinned`;
-  return s.rules.length === 0 ? "None pinned" : "Some pinned";
-}
-
-/** Servers whose tools can be pinned; pinned servers first. */
-export function AlwaysAsk() {
-  const pins = usePins();
-  const [query, setQuery] = useState("");
-  const all = (pins.data?.servers ?? []).toSorted(
-    (a, b) =>
-      Number(b.strong || b.rules.length > 0) -
-        Number(a.strong || a.rules.length > 0) || a.slug.localeCompare(b.slug),
-  );
-  const q = query.trim().toLowerCase();
-  const servers = q === "" ? all : all.filter((s) => s.slug.includes(q));
-  return (
-    <ListPage
-      title="Always ask me"
-      description="Tools that always wait for you, even during auto-approve."
-      {...(all.length > 0
-        ? {
-            search: {
-              value: query,
-              onChange: setQuery,
-              placeholder: "Search servers",
-            },
-          }
-        : {})}
-      status={pinsStatus(pins, all.length, servers.length)}
-      error={pins.isError ? errorMessage(pins.error) : undefined}
-      onRetry={() => void pins.refetch()}
-      onClearFilters={() => {
-        setQuery("");
-      }}
-      empty={{ title: "No servers" }}
-      linkAs={Link}
-      aria-label="Servers"
-      items={servers.map((s) => ({
-        id: s.slug,
-        title: s.slug,
-        description: serverSummary(s),
-        to: `/always-ask/${encodeURIComponent(s.slug)}`,
-      }))}
-    />
-  );
-}
 
 /** Why the tool list can't be shown, from the server's tools_status. */
 function failureMessage(toolsStatus: string | undefined): string {
@@ -111,20 +35,6 @@ function failureMessage(toolsStatus: string | undefined): string {
   )
     return "Can't reach this server to list its tools right now.";
   return "Couldn’t load this server’s tools.";
-}
-
-/** The page description; omitted (not undefined) when there is none. */
-function descriptionProps(
-  strong: boolean,
-  toolsStatus: string | undefined,
-  effectivePins: number,
-): { description?: string } {
-  if (strong) return { description: "Every tool asks, with your passkey." };
-  if (toolsStatus === "ok")
-    return {
-      description: `${plural(effectivePins, "tool")} always ${effectivePins === 1 ? "asks" : "ask"}. Turn on a switch to make a tool wait for you.`,
-    };
-  return {};
 }
 
 interface RowContext {
@@ -166,9 +76,8 @@ function toolItem(tool: PinTool, ctx: RowContext): ResourceListItem {
   };
 }
 
-/** One server's tools, each with its "Always ask me" switch. */
-export function AlwaysAskServer() {
-  const { slug = "" } = useParams();
+/** One server's tools, each with its "Always ask" switch; pinned tools first. */
+export function ServerTools({ slug }: { slug: string }) {
   const queryClient = useQueryClient();
   const server = usePinServer(slug);
   const [query, setQuery] = useState("");
@@ -191,7 +100,6 @@ export function AlwaysAskServer() {
             .toLowerCase()
             .includes(q),
         );
-  const effectivePins = tools.filter((t) => t.pinned && t.held !== "never");
 
   async function send(
     tool: PinTool,
@@ -215,9 +123,11 @@ export function AlwaysAskServer() {
           ...(assertion === undefined ? {} : { assertion }),
         },
       });
+      // Pins are part of the server's policy, so its form reloads too.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: pinServerKey(slug) }),
         queryClient.invalidateQueries({ queryKey: PINS_KEY, exact: true }),
+        queryClient.invalidateQueries({ queryKey: ["policies"] }),
       ]);
     } catch (err) {
       // A dismissed passkey prompt is not an error.
@@ -248,48 +158,42 @@ export function AlwaysAskServer() {
           globOff.patterns.some((p) => globMatches(p, t.name)),
         );
 
-  const unavailable =
-    server.isError ||
-    detail?.tools_status === "unavailable" ||
-    (detail !== undefined && detail.tools_status !== "ok");
-  const failure = failureMessage(detail?.tools_status);
+  if (server.isPending) return <LoadingState />;
+  if (server.isError || detail?.tools_status !== "ok")
+    return <EmptyState title={failureMessage(detail?.tools_status)} />;
 
   return (
     <>
-      <ListPage
-        title={slug}
-        {...descriptionProps(
-          strong,
-          detail?.tools_status,
-          effectivePins.length,
-        )}
-        {...(!server.isPending && !unavailable
-          ? {
-              search: {
-                value: query,
-                onChange: setQuery,
-                placeholder: "Search tools",
-              },
-            }
-          : {})}
-        status={serverStatus(server.isPending, unavailable, shown.length)}
-        error={failure}
-        {...(server.isError || detail?.tools_status === "unavailable"
-          ? {
-              onRetry: () => {
-                void server.refetch();
-              },
-            }
-          : {})}
-        {...(error === null
-          ? {}
-          : { meta: <ActionMessage tone="error">{error}</ActionMessage> })}
-        onClearFilters={() => {
-          setQuery("");
-        }}
-        aria-label="Tools"
-        items={shown.map((tool) => toolItem(tool, { strong, busy, toggle }))}
-      />
+      {strong ? (
+        <p className="text-sm text-muted-foreground">
+          Every tool asks, with your passkey.
+        </p>
+      ) : (
+        <Input
+          type="search"
+          value={query}
+          placeholder="Search tools"
+          aria-label="Search tools"
+          onChange={(e) => {
+            setQuery(e.target.value);
+          }}
+        />
+      )}
+      <ActionMessage tone="error">{error}</ActionMessage>
+      {shown.length === 0 ? (
+        <EmptyState
+          title={
+            tools.length === 0
+              ? "No tools"
+              : `No tool matches “${query.trim()}”`
+          }
+        />
+      ) : (
+        <ResourceList
+          aria-label="Tools"
+          items={shown.map((tool) => toolItem(tool, { strong, busy, toggle }))}
+        />
+      )}
       <ConfirmDialog
         open={globOff !== null}
         onOpenChange={(open) => {
