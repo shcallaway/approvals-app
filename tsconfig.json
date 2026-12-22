@@ -1,9 +1,9 @@
 {
   "extends": "@shcallaway/lint/tsconfig/web.json",
   "compilerOptions": {
-    "types": ["vite/client"],
+    "types": ["vite/client", "bun"],
     "noEmit": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src"]
+  "include": ["src", "server", "scripts", "vite.config.ts"]
 }

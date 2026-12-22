@@ -124,7 +124,9 @@ export async function enablePush({
   } catch (err) {
     if (Notification.permission === "denied") return;
     if (err instanceof DOMException && err.name === "NotAllowedError")
-      throw new Error("Allow notifications when your browser asks.", { cause: err });
+      throw new Error("Allow notifications when your browser asks.", {
+        cause: err,
+      });
     throw err;
   }
   const { endpoint, keys } = subscription.toJSON();
