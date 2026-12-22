@@ -110,7 +110,7 @@ function QueueStatus({
     return (
       <StatusLine
         status="off"
-        action={{ label: "Change", href: "/auto-approve" }}
+        actions={[{ label: "Change", href: "/auto-approve" }]}
       >
         {MODE_TITLES[mode]}: every gated call waits for you.
       </StatusLine>
@@ -124,12 +124,13 @@ function QueueStatus({
     <>
       <StatusLine
         status="ok"
-        action={{
-          label: turningOff ? "Turning off…" : "Turn off",
-          onClick: () => {
-            if (!turningOff) turnOff();
+        actions={[
+          {
+            label: turningOff ? "Turning off…" : "Turn off",
+            disabled: turningOff,
+            onClick: turnOff,
           },
-        }}
+        ]}
       >
         {MODE_TITLES[window.kind]} on
         {left !== null && ` · ${countdown(left)} left`}
@@ -176,6 +177,7 @@ function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
       .map((row) => ({
         id: `call:${row.id}`,
         title: splitOperation(row.operation)[1],
+        to: `/r/${row.id}`,
         description: row.judge_reason ?? `${row.slug} · ${row.requested_by}`,
         timestamp: row.created_at,
       })),
@@ -185,16 +187,18 @@ function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
     <section>
       <SectionHeader
         title={`Ran on their own · ${ran.length}`}
-        actions={
-          <TextLink asChild>
-            <Link to="?view=recent">See all</Link>
-          </TextLink>
-        }
+        link={{ label: "See all", to: "?view=recent" }}
+        linkAs={Link}
       />
       <ResourceList
         aria-label="Ran on their own"
         linkAs={Link}
-        items={ran.slice(0, AUTO_RAN_PREVIEW_LIMIT)}
+        items={ran
+          .slice(0, AUTO_RAN_PREVIEW_LIMIT)
+          .map(({ timestamp, ...row }) => ({
+            ...row,
+            timestamps: [{ at: timestamp }],
+          }))}
       />
     </section>
   );
@@ -206,9 +210,10 @@ function historyItems(items: Item[]) {
     return {
       id: item.id,
       title: titleOf(item),
-      description: `${tone === null ? `${label} · ` : ""}${sourceOf(item)} · ${item.requested_by}`,
-      ...(tone === null ? {} : { status: tone }),
-      timestamp: item.decided_at ?? item.created_at,
+      description: `${sourceOf(item)} · ${item.requested_by}`,
+      status: tone,
+      meta: [label],
+      timestamps: [{ at: item.decided_at ?? item.created_at }],
       to: item.kind === "batch" ? `/b/${item.id}` : `/r/${item.id}`,
     };
   });
@@ -285,10 +290,20 @@ export function Inbox() {
     },
   };
 
+  const queueStatus = (
+    <QueueStatus
+      live={live}
+      error={turnOffError}
+      turningOff={turningOff}
+      turnOff={() => void turnOff()}
+    />
+  );
+
   if (view === "recent") {
     return (
       <ListPage
         title="Approvals"
+        meta={queueStatus}
         tabs={tabs}
         status={inboxStatus(q, items.length === 0)}
         error="Approvals couldn’t be loaded."
@@ -307,14 +322,7 @@ export function Inbox() {
   return (
     <Page
       title="Approvals"
-      meta={
-        <QueueStatus
-          live={live}
-          error={turnOffError}
-          turningOff={turningOff}
-          turnOff={() => void turnOff()}
-        />
-      }
+      meta={queueStatus}
       status={pageStatus(q)}
       error="Approvals couldn’t be loaded."
       onRetry={() => void q.refetch()}

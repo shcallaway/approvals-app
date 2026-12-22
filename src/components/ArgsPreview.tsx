@@ -1,4 +1,4 @@
-import { CodeBlock } from "@shcallaway/gui";
+import { CodeBlock, Stack } from "@shcallaway/gui";
 import { z } from "zod";
 
 /** Policy changes carry a line-by-line before/after in `policy_diff`. */
@@ -22,7 +22,7 @@ export function ArgsPreview({
     typeof value === "string" ? value : JSON.stringify(value, null, 2);
   const diff = policyDiff(value);
   return (
-    <div className="flex flex-col gap-3">
+    <Stack gap="sm">
       {diff.length > 0 && (
         <CodeBlock
           label="Approval policy change"
@@ -31,6 +31,6 @@ export function ArgsPreview({
         />
       )}
       <CodeBlock label={label} value={text} wrap />
-    </div>
+    </Stack>
   );
 }

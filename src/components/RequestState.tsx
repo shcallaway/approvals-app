@@ -1,13 +1,8 @@
-import { Badge, StatusBadge } from "@shcallaway/gui";
+import { StatusBadge } from "@shcallaway/gui";
 
 import { type RequestStatus, requestStatus } from "../lib/format";
 
-/** gui's fixed status where one fits, otherwise a neutral badge with the word. */
+/** A request or batch status: gui's fixed badge, nothing else beside it. */
 export function RequestState({ status }: { status: RequestStatus }) {
-  const { label, tone } = requestStatus(status);
-  return tone === null ? (
-    <Badge variant="outline">{label}</Badge>
-  ) : (
-    <StatusBadge status={tone} />
-  );
+  return <StatusBadge status={requestStatus(status).tone} />;
 }

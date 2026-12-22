@@ -220,12 +220,13 @@ function ModePicker({
         <>
           <StatusLine
             status="ok"
-            action={{
-              label: turningOff ? "Turning off…" : "Turn off",
-              onClick: () => {
-                if (!busy && !turningOff) void turnOff();
+            actions={[
+              {
+                label: turningOff ? "Turning off…" : "Turn off",
+                disabled: busy || turningOff,
+                onClick: () => void turnOff(),
               },
-            }}
+            ]}
           >
             <LiveWindowStatus window={window} />
           </StatusLine>

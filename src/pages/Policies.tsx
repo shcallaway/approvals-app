@@ -2,8 +2,11 @@ import {
   FormActions,
   ActionMessage,
   Button,
-  Code,
+  Disclosure,
+  DisclosureContent,
+  DisclosureTrigger,
   EmptyState,
+  Facts,
   Field,
   FormPage,
   isUserCancel,
@@ -66,17 +69,12 @@ const FORMAT: Array<[string, string]> = [
 
 function PolicyFormat() {
   return (
-    <div
-      id="policy-format"
-      className="flex flex-col gap-2 text-sm text-muted-foreground"
-    >
-      <p className="font-medium text-foreground">Policy format</p>
-      {FORMAT.map(([k, v]) => (
-        <p key={k}>
-          <Code>{k}</Code> {v}
-        </p>
-      ))}
-    </div>
+    <Disclosure id="policy-format">
+      <DisclosureTrigger>Policy format</DisclosureTrigger>
+      <DisclosureContent>
+        <Facts items={FORMAT.map(([k, v]) => ({ label: k, value: v }))} />
+      </DisclosureContent>
+    </Disclosure>
   );
 }
 
@@ -133,6 +131,23 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
     <FormPage
       title={slug ?? "New policy"}
       description="Calls to a server are gated by its policy."
+      menuLabel="this policy"
+      {...(slug === null
+        ? {}
+        : {
+            menu: [
+              {
+                label: "Remove policy",
+                onSelect: () => void submit(null),
+                confirm: {
+                  title: `Remove the ${slug} policy?`,
+                  description:
+                    "Calls to this server stop being gated. You'll confirm with a passkey first.",
+                  confirmLabel: "Remove",
+                },
+              },
+            ],
+          })}
     >
       {slug === null && (
         <Field label="Server slug">
@@ -169,23 +184,6 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
         onCancel={() => {
           void navigate("/policies");
         }}
-        menuLabel="this policy"
-        {...(slug === null
-          ? {}
-          : {
-              menu: [
-                {
-                  label: "Remove policy",
-                  onSelect: () => void submit(null),
-                  confirm: {
-                    title: `Remove the ${slug} policy?`,
-                    description:
-                      "Calls to this server stop being gated. You'll confirm with a passkey first.",
-                    confirmLabel: "Remove",
-                  },
-                },
-              ],
-            })}
       />
     </FormPage>
   );

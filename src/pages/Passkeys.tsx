@@ -8,6 +8,7 @@ import {
   ResourceList,
   SettingsPage,
   SettingsSection,
+  Stack,
   StatusLine,
 } from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,23 +131,24 @@ export function Passkeys() {
         description="You'll confirm on this device."
       >
         <form
-          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             void add();
           }}
         >
-          <Field label="New passkey name">
-            <Input
-              value={name}
-              maxLength={80}
-              placeholder="iPhone"
-              onChange={(e) => {
-                setName(e.target.value);
-              }}
-            />
-          </Field>
-          <FormActions submitLabel="Add passkey" submitting={adding} />
+          <Stack>
+            <Field label="New passkey name">
+              <Input
+                value={name}
+                maxLength={80}
+                placeholder="iPhone"
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+              />
+            </Field>
+            <FormActions submitLabel="Add passkey" submitting={adding} />
+          </Stack>
         </form>
         <ActionMessage tone="error">{error}</ActionMessage>
       </SettingsSection>
