@@ -21,7 +21,7 @@ import {
   Input,
 } from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
 
 import type { ApprovalPolicy, PolicyList } from "../gen/api.gen";
@@ -36,16 +36,16 @@ const TEMPLATE = JSON.stringify(
   2,
 );
 
-const DEFAULT: Record<ApprovalPolicy["default"] & string, string> = {
+const DEFAULT: Record<ApprovalPolicy["default"], string> = {
   none: "Nothing gated by default",
   writes: "Writes gated by default",
   all: "Every call gated by default",
 };
 
 function summary(p: ApprovalPolicy): string {
-  const rules = Object.keys(p.tools ?? {}).length;
-  const base = DEFAULT[p.default ?? "none"] ?? `Default ${p.default}`;
-  return rules ? `${base} · ${plural(rules, "tool rule")}` : base;
+  const rules = Object.keys(p.tools).length;
+  const base = DEFAULT[p.default];
+  return rules > 0 ? `${base} · ${plural(rules, "tool rule")}` : base;
 }
 
 const FORMAT: Array<[string, string]> = [
@@ -87,16 +87,20 @@ function PolicyFormat() {
 function Editor({ slug, initial }: { slug: string | null; initial: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const original = initial;
   const [name, setName] = useState("");
-  const [text, setText] = useState(original);
+  const [text, setText] = useState(initial);
+  // Follow a new `initial` (the policy was reloaded) while keeping other state.
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (seenInitial !== initial) {
+    setSeenInitial(initial);
+    setText(initial);
+  }
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
-  useEffect(() => setText(original), [original]);
   const target = slug ?? name.trim();
 
-  async function submit(body: ApprovalPolicy | null) {
+  async function submit(body: unknown) {
     setError(null);
     setSaving(true);
     try {
@@ -106,7 +110,7 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
         body: { policy: body, assertion },
       });
       await queryClient.invalidateQueries({ queryKey: ["policies"] });
-      navigate("/policies");
+      await navigate("/policies");
     } catch (err) {
       // A dismissed passkey prompt is not an error.
       if (!isUserCancel(err)) setError(errorMessage(err));
@@ -121,9 +125,9 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
       setError("Server slug: lowercase letters, digits and dashes.");
       return;
     }
-    let parsed: ApprovalPolicy;
+    let parsed: unknown;
     try {
-      parsed = JSON.parse(text) as ApprovalPolicy;
+      parsed = JSON.parse(text);
     } catch {
       setError("Not valid JSON.");
       return;
@@ -133,7 +137,7 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
 
   return (
     <FormPage
-      title={slug === null ? "New policy" : slug}
+      title={slug ?? "New policy"}
       description="Calls to a server are gated by its policy."
     >
       {slug === null && (
@@ -144,7 +148,9 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
             placeholder="obsidian"
             autoCapitalize="none"
             spellCheck={false}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
           />
         </Field>
       )}
@@ -152,7 +158,9 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
       <Field label="Policy JSON">
         <Textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+          }}
           spellCheck={false}
           rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
           className="font-mono text-xs"
@@ -168,7 +176,9 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
           <Button
             variant="destructive"
             disabled={saving}
-            onClick={() => setRemoving(true)}
+            onClick={() => {
+              setRemoving(true);
+            }}
           >
             Remove policy
           </Button>
@@ -196,7 +206,8 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
 }
 
 export function Policies() {
-  const { slug } = useParams();
+  const { slug: routeSlug } = useParams();
+  const slug = routeSlug ?? "";
   const isNew = useMatch("/policies/new") !== null;
   const q = useQuery({
     queryKey: ["policies"],
@@ -211,20 +222,21 @@ export function Policies() {
         onRetry={() => void q.refetch()}
       />
     );
-  const policies = [...q.data.policies].sort((a, b) =>
+  const policies = q.data.policies.toSorted((a, b) =>
     a.slug.localeCompare(b.slug),
   );
-  const current = slug ? policies.find((p) => p.slug === slug) : undefined;
+  const current =
+    slug === "" ? undefined : policies.find((p) => p.slug === slug);
 
   if (isNew) return <Editor slug={null} initial={TEMPLATE} />;
 
-  if (slug)
-    return current ? (
-      <Editor slug={slug} initial={JSON.stringify(current.policy, null, 2)} />
-    ) : (
+  if (slug !== "")
+    return current === undefined ? (
       <Page title={slug}>
         <EmptyState title={`No policy for ${slug}.`} />
       </Page>
+    ) : (
+      <Editor slug={slug} initial={JSON.stringify(current.policy, null, 2)} />
     );
 
   return (

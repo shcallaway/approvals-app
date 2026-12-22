@@ -123,9 +123,9 @@ export function Passkeys() {
                     </ListRowTitle>
                     <ListRowDescription>
                       Added {absolute(p.created_at)}
-                      {p.last_used_at
-                        ? ` · used ${relative(p.last_used_at)}`
-                        : " · never used"}
+                      {p.last_used_at === null
+                        ? " · never used"
+                        : ` · used ${relative(p.last_used_at)}`}
                     </ListRowDescription>
                   </ListRowContent>
                   <ListRowActions>

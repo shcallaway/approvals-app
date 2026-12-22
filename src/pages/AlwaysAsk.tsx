@@ -32,8 +32,26 @@ import {
   usePins,
 } from "../lib/pins";
 
-function emptyOrReady(total: number, shown: number) {
+type ListStatus = "loading" | "error" | "empty" | "no-results" | "ready";
+
+function pinsStatus(
+  pins: { isPending: boolean; isError: boolean },
+  total: number,
+  shown: number,
+): ListStatus {
+  if (pins.isPending) return "loading";
+  if (pins.isError) return "error";
   if (total === 0) return "empty";
+  return shown === 0 ? "no-results" : "ready";
+}
+
+function serverStatus(
+  isPending: boolean,
+  unavailable: boolean,
+  shown: number,
+): ListStatus {
+  if (isPending) return "loading";
+  if (unavailable) return "error";
   return shown === 0 ? "no-results" : "ready";
 }
 
@@ -77,13 +95,7 @@ export function AlwaysAsk() {
           />
         )
       }
-      status={
-        pins.isPending
-          ? "loading"
-          : pins.isError
-            ? "error"
-            : emptyOrReady(all.length, servers.length)
-      }
+      status={pinsStatus(pins, all.length, servers.length)}
       error={pins.isError ? errorMessage(pins.error) : undefined}
       onRetry={() => void pins.refetch()}
       onClearFilters={() => {
@@ -296,15 +308,7 @@ export function AlwaysAskServer() {
           />
         ) : null
       }
-      status={
-        server.isPending
-          ? "loading"
-          : unavailable
-            ? "error"
-            : shown.length === 0
-              ? "no-results"
-              : "ready"
-      }
+      status={serverStatus(server.isPending, unavailable, shown.length)}
       error={failure}
       {...(server.isError || detail?.tools_status === "unavailable"
         ? {

@@ -65,7 +65,7 @@ export async function unseal<T>(
   sealed: string | undefined,
   schema: z.ZodType<T>,
 ): Promise<T | null> {
-  if (!sealed) return null;
+  if (sealed === undefined || sealed === "") return null;
   try {
     const raw = fromB64url(sealed);
     const pt = await crypto.subtle.decrypt(

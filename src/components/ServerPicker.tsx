@@ -26,17 +26,17 @@ export function ServerPicker({
   /** Slugs by last use, newest first; unknown slugs are ignored. */
   recent: string[];
   picked: ReadonlySet<string>;
-  onChange(next: Set<string>): void;
+  onChange: (next: Set<string>) => void;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const sorted = [...servers].sort((a, b) => a.localeCompare(b));
-  const visible = q
-    ? sorted.filter((s) => s.toLowerCase().includes(q))
-    : sorted;
-  const top = q
-    ? []
-    : recent.filter((s) => servers.includes(s)).slice(0, RECENT_LIMIT);
+  const sorted = servers.toSorted((a, b) => a.localeCompare(b));
+  const visible =
+    q === "" ? sorted : sorted.filter((s) => s.toLowerCase().includes(q));
+  const top =
+    q !== ""
+      ? []
+      : recent.filter((s) => servers.includes(s)).slice(0, RECENT_LIMIT);
   const rest = visible.filter((s) => !top.includes(s));
 
   const setMany = (slugs: string[], on: boolean) => {

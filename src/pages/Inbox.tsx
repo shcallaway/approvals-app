@@ -271,8 +271,7 @@ export function Inbox() {
   const passkeys = usePasskeys();
   const q = view === "pending" ? pending : recent;
   const items = rows(q.data);
-  const noPasskey =
-    passkeys.data !== undefined && passkeys.data.passkeys.length === 0;
+  const noPasskey = passkeys.data?.passkeys.length === 0;
 
   async function decide(decision: string, ids: string[]) {
     const verdict = decision === "approve" ? "approved" : "denied";

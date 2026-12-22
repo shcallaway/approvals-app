@@ -23,7 +23,7 @@ export function useTurnOff(windowId: string | undefined) {
   } | null>(null);
 
   async function turnOff() {
-    if (!windowId || busy) return;
+    if (windowId === undefined || busy) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -43,7 +43,7 @@ export function useTurnOff(windowId: string | undefined) {
   return {
     turnOff,
     busy,
-    error: failure && failure.id === windowId ? failure.message : null,
+    error: failure !== null && failure.id === windowId ? failure.message : null,
   };
 }
 

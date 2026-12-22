@@ -149,8 +149,7 @@ function ModePicker({
   const [durationDraft, setDurationDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const noPasskey =
-    passkeys.data !== undefined && passkeys.data.passkeys.length === 0;
+  const noPasskey = passkeys.data?.passkeys.length === 0;
 
   const { servers } = state;
   const kind: WindowKind | null = mode === "manual" ? null : mode;

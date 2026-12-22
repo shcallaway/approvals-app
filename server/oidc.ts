@@ -147,7 +147,8 @@ export async function verifyIdToken(
     audience: c.clientId,
   });
   if (payload.nonce !== nonce) throw new Error("nonce mismatch");
-  if (!payload.sub) throw new Error("missing sub");
+  if (payload.sub === undefined || payload.sub === "")
+    throw new Error("missing sub");
   return {
     sub: payload.sub,
     email: typeof payload.email === "string" ? payload.email : undefined,
@@ -158,7 +159,8 @@ export async function verifyIdToken(
 /** Best-effort refresh token revocation on sign-out. */
 export async function revoke(c: Config, refreshToken: string): Promise<void> {
   const d = await discover(c).catch(() => null);
-  if (!d?.revocation_endpoint) return;
+  if (d?.revocation_endpoint === undefined || d.revocation_endpoint === "")
+    return;
   const basic = btoa(
     `${encodeURIComponent(c.clientId)}:${encodeURIComponent(c.clientSecret)}`,
   );

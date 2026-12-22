@@ -67,7 +67,7 @@ function redirect(location: string, cookies: string[] = []): Response {
 
 /** Only same-app paths, never protocol-relative or API URLs. */
 function safeReturn(raw: string | null): string {
-  if (!raw?.startsWith("/") || raw.startsWith("//")) return "/";
+  if (raw === null || !raw.startsWith("/") || raw.startsWith("//")) return "/";
   if (raw.startsWith("/api") || raw.includes("\\")) return "/";
   return raw.slice(0, 512);
 }
@@ -128,7 +128,8 @@ async function callback(
   const state = url.searchParams.get("state") ?? "";
   if (!tx || !safeEqual(state, tx.state)) return fail("state");
   const error = url.searchParams.get("error");
-  if (error) return fail(error === "access_denied" ? "denied" : "provider");
+  if (error !== null && error !== "")
+    return fail(error === "access_denied" ? "denied" : "provider");
   const code = url.searchParams.get("code");
   if (!code) return fail("provider");
   try {

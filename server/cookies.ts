@@ -12,7 +12,7 @@ export const LOGIN_MAX_AGE = 10 * 60;
 
 export function readCookie(req: Request, name: string): string | undefined {
   const header = req.headers.get("cookie");
-  if (!header) return undefined;
+  if (header === null || header === "") return undefined;
   for (const part of header.split(";")) {
     const i = part.indexOf("=");
     if (i < 0) continue;

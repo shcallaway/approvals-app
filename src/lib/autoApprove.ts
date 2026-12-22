@@ -65,7 +65,7 @@ export function useLiveMode() {
 export function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!active) return;
+    if (!active) return undefined;
     setNow(Date.now());
     const t = setInterval(() => {
       setNow(Date.now());
@@ -119,7 +119,7 @@ export function recentServers(
 ): string[] {
   const seen: Array<[string, number]> = [];
   const add = (slug: string, at: string) => {
-    if (slug) seen.push([slug, new Date(at).getTime()]);
+    if (slug !== "") seen.push([slug, new Date(at).getTime()]);
   };
   for (const r of list?.requests ?? []) add(r.slug, r.created_at);
   for (const b of list?.batches ?? [])
@@ -128,5 +128,5 @@ export function recentServers(
   const last = new Map<string, number>();
   for (const [slug, at] of seen)
     last.set(slug, Math.max(last.get(slug) ?? 0, at));
-  return [...last].sort((a, b) => b[1] - a[1]).map(([slug]) => slug);
+  return [...last].toSorted((a, b) => b[1] - a[1]).map(([slug]) => slug);
 }
