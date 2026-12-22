@@ -198,7 +198,9 @@ function ModePicker({
             <Select
               disabled={busy || turningOff}
               value={String(duration.seconds)}
-              onChange={(e) => setDurationDraft(e.target.value)}
+              onChange={(e) => {
+                setDurationDraft(e.target.value);
+              }}
             >
               {DURATIONS.map(({ seconds, label }) => (
                 <option key={String(seconds)} value={String(seconds)}>
@@ -268,7 +270,9 @@ function ModePicker({
                   servers={servers}
                   recent={recentServers(recent.data, state)}
                   picked={chosen}
-                  onChange={(next) => setPicked({ ...picked, [kind]: next })}
+                  onChange={(next) => {
+                    setPicked({ ...picked, [kind]: next });
+                  }}
                 />
               ))}
           </SettingsSection>

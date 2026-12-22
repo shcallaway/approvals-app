@@ -52,7 +52,9 @@ export function AlwaysAsk() {
           <FilterBar
             search={{
               value: query,
-              onChange: (e) => setQuery(e.target.value),
+              onChange: (e) => {
+                setQuery(e.target.value);
+              },
               placeholder: "Search servers",
               "aria-label": "Search servers",
             }}
@@ -72,7 +74,9 @@ export function AlwaysAsk() {
       }
       error={pins.isError ? errorMessage(pins.error) : undefined}
       onRetry={() => void pins.refetch()}
-      onClearFilters={() => setQuery("")}
+      onClearFilters={() => {
+        setQuery("");
+      }}
     >
       <DataList>
         {servers.map((s) => (
@@ -122,7 +126,9 @@ function Row({
           <Checkbox
             checked={tool.pinned}
             disabled={busy}
-            onCheckedChange={(v) => onToggle(v === true)}
+            onCheckedChange={(v) => {
+              onToggle(v === true);
+            }}
             aria-label={`Always ask me for ${tool.title ?? tool.name}`}
           />
         )}
@@ -257,7 +263,9 @@ export function AlwaysAskServer() {
           <FilterBar
             search={{
               value: query,
-              onChange: (e) => setQuery(e.target.value),
+              onChange: (e) => {
+                setQuery(e.target.value);
+              },
               placeholder: "Search tools",
               "aria-label": "Search tools",
             }}
@@ -279,7 +287,9 @@ export function AlwaysAskServer() {
           ? () => void server.refetch()
           : undefined
       }
-      onClearFilters={() => setQuery("")}
+      onClearFilters={() => {
+        setQuery("");
+      }}
     >
       {error && <ActionMessage tone="error">{error}</ActionMessage>}
       <DataList>
@@ -289,7 +299,9 @@ export function AlwaysAskServer() {
             tool={tool}
             strong={strong}
             busy={busy === tool.name}
-            onToggle={(on) => toggle(tool, on)}
+            onToggle={(on) => {
+              toggle(tool, on);
+            }}
           />
         ))}
       </DataList>
@@ -303,7 +315,9 @@ export function AlwaysAskServer() {
                 tool={tool}
                 strong={false}
                 busy={busy === tool.name}
-                onToggle={(on) => toggle(tool, on)}
+                onToggle={(on) => {
+                  toggle(tool, on);
+                }}
               />
             ))}
           </DataList>

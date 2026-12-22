@@ -32,7 +32,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { InboxIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { usePending } from "../App";
 import { useTurnOff } from "../components/AutoApprove";
 import { api } from "../lib/api";
 import {
@@ -45,6 +44,7 @@ import {
 import { plural, relative, splitOperation, statusBadge } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 import { usePasskeys } from "../lib/passkeys";
+import { usePending } from "../lib/pending";
 
 type Item = ApprovalRequest | ApprovalBatch;
 

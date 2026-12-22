@@ -132,7 +132,9 @@ export function Passkeys() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setRemoving(p)}
+                      onClick={() => {
+                        setRemoving(p);
+                      }}
                     >
                       Remove
                     </Button>
@@ -159,7 +161,9 @@ export function Passkeys() {
                 value={name}
                 maxLength={80}
                 placeholder="iPhone"
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
               />
             </Field>
           </FormGridItem>

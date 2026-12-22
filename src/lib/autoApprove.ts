@@ -70,7 +70,9 @@ export function useNow(active: boolean): number {
     const t = setInterval(() => {
       setNow(Date.now());
     }, 1000);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+    };
   }, [active]);
   return now;
 }

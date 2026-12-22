@@ -84,7 +84,9 @@ function BatchItem({
               <Checkbox
                 id={id}
                 checked={checked}
-                onCheckedChange={(v) => onChecked(v === true)}
+                onCheckedChange={(v) => {
+                  onChecked(v === true);
+                }}
               />
               {item.operation}
             </label>

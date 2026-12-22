@@ -54,7 +54,9 @@ export function ServerPicker({
         <Label>
           <Checkbox
             checked={picked.has(slug)}
-            onCheckedChange={(v) => setMany([slug], v === true)}
+            onCheckedChange={(v) => {
+              setMany([slug], v === true);
+            }}
           />
           <ListRowContent>
             <ListRowTitle className="break-all">{slug}</ListRowTitle>
@@ -69,7 +71,9 @@ export function ServerPicker({
       <FilterBar
         search={{
           value: query,
-          onChange: (e) => setQuery(e.target.value),
+          onChange: (e) => {
+            setQuery(e.target.value);
+          },
           placeholder: "Search servers",
           "aria-label": "Search servers",
         }}
@@ -82,7 +86,9 @@ export function ServerPicker({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setMany(visible, true)}
+            onClick={() => {
+              setMany(visible, true);
+            }}
             disabled={visible.length === 0}
           >
             Select all
@@ -90,7 +96,9 @@ export function ServerPicker({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setMany(visible, false)}
+            onClick={() => {
+              setMany(visible, false);
+            }}
             disabled={visible.length === 0}
           >
             Select none
