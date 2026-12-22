@@ -1,13 +1,8 @@
 import {
   Button,
-  Checkbox,
-  DataList,
-  DataListItem,
-  FilterBar,
-  Label,
-  ListRow,
-  ListRowContent,
-  ListRowTitle,
+  Input,
+  ResourceList,
+  type ResourceListItem,
   SectionLabel,
 } from "@shcallaway/gui";
 import { useState } from "react";
@@ -15,7 +10,7 @@ import { useState } from "react";
 /** How many recently used servers are lifted to the top. */
 const RECENT_LIMIT = 6;
 
-/** Searchable server checklist: recently used first, the rest A to Z. */
+/** Searchable server list: recently used first, the rest A to Z. */
 export function ServerPicker({
   servers,
   recent,
@@ -48,81 +43,67 @@ export function ServerPicker({
     onChange(next);
   };
 
-  const row = (slug: string) => (
-    <DataListItem key={slug}>
-      <ListRow asChild>
-        <Label>
-          <Checkbox
-            checked={picked.has(slug)}
-            onCheckedChange={(v) => {
-              setMany([slug], v === true);
-            }}
-          />
-          <ListRowContent>
-            <ListRowTitle className="break-all">{slug}</ListRowTitle>
-          </ListRowContent>
-        </Label>
-      </ListRow>
-    </DataListItem>
-  );
+  const rows = (slugs: string[]): ResourceListItem[] =>
+    slugs.map((slug) => ({
+      id: slug,
+      title: slug,
+      ...(picked.has(slug) ? { description: "Selected" } : {}),
+      action: {
+        label: picked.has(slug) ? "Deselect" : "Select",
+        onClick: () => {
+          setMany([slug], !picked.has(slug));
+        },
+      },
+    }));
 
   return (
-    <div className="flex flex-col gap-3">
-      <FilterBar
-        search={{
-          value: query,
-          onChange: (e) => {
-            setQuery(e.target.value);
-          },
-          placeholder: "Search servers",
-          "aria-label": "Search servers",
+    <>
+      <Input
+        type="search"
+        value={query}
+        placeholder="Search servers"
+        aria-label="Search servers"
+        onChange={(e) => {
+          setQuery(e.target.value);
         }}
       />
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="text-muted-foreground tabular-nums">
-          {picked.size} selected
-        </span>
-        <span className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setMany(visible, true);
-            }}
-            disabled={visible.length === 0}
-          >
-            Select all
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setMany(visible, false);
-            }}
-            disabled={visible.length === 0}
-          >
-            Select none
-          </Button>
-        </span>
-      </div>
+      <p>{picked.size} selected</p>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setMany(visible, true);
+        }}
+        disabled={visible.length === 0}
+      >
+        Select all
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setMany(visible, false);
+        }}
+        disabled={visible.length === 0}
+      >
+        Select none
+      </Button>
       {visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No server matches “{query.trim()}”.
-        </p>
+        <p>No server matches “{query.trim()}”.</p>
       ) : (
         <>
           {top.length > 0 && (
             <>
               <SectionLabel>Recently used</SectionLabel>
-              <DataList>{top.map(row)}</DataList>
+              <ResourceList items={rows(top)} aria-label="Recently used" />
             </>
           )}
           {top.length > 0 && rest.length > 0 && (
             <SectionLabel>Other servers</SectionLabel>
           )}
-          {rest.length > 0 && <DataList>{rest.map(row)}</DataList>}
+          {rest.length > 0 && (
+            <ResourceList items={rows(rest)} aria-label="Servers" />
+          )}
         </>
       )}
-    </div>
+    </>
   );
 }

@@ -105,7 +105,6 @@ function LiveWindowSummary({
       <AlertActions>
         <Button
           variant="outline"
-          size="sm"
           loading={turningOff}
           disabled={busy}
           onClick={() => void turnOff()}
@@ -226,7 +225,7 @@ function ModePicker({
           {MODES.map((m) => (
             <ToggleGroupItem key={m.mode} value={m.mode}>
               {MODE_TITLES[m.mode]}
-              {liveMode === m.mode && <Badge size="sm">On</Badge>}
+              {liveMode === m.mode && <Badge>On</Badge>}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

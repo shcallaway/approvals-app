@@ -8,6 +8,7 @@ import {
   Alert,
   AlertDescription,
   Badge,
+  Inline,
   Button,
   Card,
   CardContent,
@@ -15,6 +16,8 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
+  Code,
+  Field,
   DetailPage,
   SectionHeader,
   StatusLine,
@@ -27,10 +30,11 @@ import { Link, useParams } from "react-router-dom";
 
 import { ArgsPreview } from "@/components/ArgsPreview";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
+import { RequestState } from "@/components/RequestState";
 
 import { ApprovalBatchSchema, DecisionResultSchema } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { absolute, plural, relative, statusBadge } from "../lib/format";
+import { absolute, plural, relative } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 const selectable = (b: ApprovalBatch, i: ApprovalBatchItem) =>
@@ -50,7 +54,6 @@ function BatchItem({
   const { judge } = item;
   const canSelect = selectable(batch, item);
   const id = `item-${item.index}`;
-  const [itemText, itemVariant] = statusBadge(item.status);
   const badges = (
     <>
       {judge?.verdict === "escalate" && (
@@ -61,9 +64,7 @@ function BatchItem({
       ) : (
         <Badge variant="outline">No approval needed</Badge>
       )}
-      {batch.status !== "pending" && (
-        <Badge variant={itemVariant}>{itemText}</Badge>
-      )}
+      {batch.status !== "pending" && <RequestState status={item.status} />}
     </>
   );
   const notes = [
@@ -81,34 +82,29 @@ function BatchItem({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2 break-all">
-          {canSelect ? (
-            <label htmlFor={id} className="flex items-center gap-3">
-              <Checkbox
-                id={id}
-                checked={checked}
-                onCheckedChange={(v) => {
-                  onChecked(v === true);
-                }}
-              />
-              {item.operation}
-            </label>
-          ) : (
-            item.operation
-          )}
-          {badges}
-        </CardTitle>
+        <CardTitle>{item.operation}</CardTitle>
         <CardDescription>
           {[item.note, ...notes]
             .filter((n) => n !== null && n !== "")
             .join(" · ")}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent>
+        <Inline>{badges}</Inline>
+        {canSelect && (
+          <Field label="Approve this item">
+            <Checkbox
+              id={id}
+              checked={checked}
+              onCheckedChange={(v) => {
+                onChecked(v === true);
+              }}
+            />
+          </Field>
+        )}
         <ArgsPreview value={item.args_preview} />
-        <p className="text-sm text-muted-foreground">
-          Args hash{" "}
-          <code className="font-mono break-all">{item.args_hash}</code>
+        <p>
+          Args hash <Code>{item.args_hash}</Code>
         </p>
       </CardContent>
     </Card>
@@ -210,7 +206,6 @@ export function BatchDetail() {
     setSelected(next);
   };
 
-  const [statusText, statusVariant] = statusBadge(batch.status);
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
   const facts = [
@@ -234,11 +229,11 @@ export function BatchDetail() {
   return (
     <DetailPage
       title={batch.title}
-      meta={<Badge variant={statusVariant}>{statusText}</Badge>}
+      meta={<RequestState status={batch.status} />}
       facts={facts}
     >
       {pending && batch.judge_flagged > 0 && (
-        <StatusLine tone="warning">
+        <StatusLine status="attention">
           AI review flagged {batch.judge_flagged} of {batch.gated_count}, so the
           batch waits for you
         </StatusLine>

@@ -45,7 +45,6 @@ export function SignIn({
       description="Review and decide the actions your agents are waiting on."
     >
       <Button
-        className="w-full"
         loading={redirecting}
         onClick={() => {
           setRedirecting(true);

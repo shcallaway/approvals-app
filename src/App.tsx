@@ -93,7 +93,7 @@ function Shell() {
     document.title = count > 0 ? `(${count}) Approvals` : "Approvals";
   }, [count]);
 
-  if (isPending) return <LoadingState className="min-h-dvh" />;
+  if (isPending) return <LoadingState />;
   if (!session)
     return <SignIn label={data?.signInLabel} unavailable={isError} />;
 
@@ -112,7 +112,7 @@ function Shell() {
       brand={{ name: "Approvals", icon: <InboxIcon />, to: "/" }}
       nav={nav}
       user={{
-        ...(session.user.name === null ? {} : { name: session.user.name }),
+        name: session.user.name ?? session.user.email ?? "Signed in",
         email: session.user.email ?? session.user.name ?? "Signed in",
         onSignOut: () => void signOut(),
       }}

@@ -2,6 +2,7 @@ import type {
   ApprovalBatch,
   ApprovalRequest,
 } from "@shcallaway/approvals-protocol";
+import type { Status } from "@shcallaway/gui";
 
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
@@ -28,29 +29,28 @@ export function absolute(iso: string | null | undefined): string {
   });
 }
 
-type Status = ApprovalRequest["status"] | ApprovalBatch["status"];
-type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
+export type RequestStatus = ApprovalRequest["status"] | ApprovalBatch["status"];
 
-const STATUS = {
-  pending: ["Pending", "default"],
-  approved: ["Approved", "secondary"],
-  executing: ["Running", "secondary"],
-  running: ["Running", "secondary"],
-  done: ["Done", "outline"],
-  partial: ["Partly done", "secondary"],
-  failed: ["Failed", "destructive"],
-  denied: ["Denied", "outline"],
-  expired: ["Expired", "outline"],
-  skipped: ["Skipped", "outline"],
-  shadow: ["Shadow", "outline"],
-} satisfies Record<Status, [string, BadgeVariant]>;
-const STATUS_BY_NAME: ReadonlyMap<string, [string, BadgeVariant]> = new Map(
-  Object.entries(STATUS),
-);
+/** Words for a request or batch status; `tone` is set only where gui's fixed status set has a match. */
+const STATUS: Record<RequestStatus, { label: string; tone: Status | null }> = {
+  pending: { label: "Pending", tone: "pending" },
+  approved: { label: "Approved", tone: null },
+  executing: { label: "Running", tone: null },
+  running: { label: "Running", tone: null },
+  done: { label: "Done", tone: null },
+  partial: { label: "Partly done", tone: "attention" },
+  failed: { label: "Failed", tone: "failing" },
+  denied: { label: "Denied", tone: null },
+  expired: { label: "Expired", tone: null },
+  skipped: { label: "Skipped", tone: null },
+  shadow: { label: "Shadow", tone: null },
+};
 
-/** Label and gui `Badge` variant for a request or batch status. */
-export function statusBadge(status: Status): [string, BadgeVariant] {
-  return STATUS_BY_NAME.get(status) ?? [status, "outline"];
+export function requestStatus(status: RequestStatus): {
+  label: string;
+  tone: Status | null;
+} {
+  return STATUS[status];
 }
 
 /** "obsidian:vault_write_note" -> ["obsidian", "vault_write_note"] */
