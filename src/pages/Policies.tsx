@@ -1,50 +1,65 @@
 import {
-  FormActions,
   ActionMessage,
   Button,
+  Checkbox,
   Disclosure,
   DisclosureContent,
   DisclosureTrigger,
   EmptyState,
   Facts,
   Field,
+  FormActions,
   FormPage,
+  Input,
   isUserCancel,
+  Label,
   ListPage,
   Page,
+  Select,
   Textarea,
-  Input,
 } from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
 import type { z } from "zod";
 
-import type { ApprovalPolicySchema } from "../gen/schemas.gen";
-import { PolicyListSchema } from "../gen/schemas.gen";
+import { ApprovalPolicySchema, PolicyListSchema } from "../gen/schemas.gen";
 import { api, errorMessage, send } from "../lib/api";
 import { plural } from "../lib/format";
 import { stepUp } from "../lib/passkey";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const TEMPLATE = JSON.stringify(
-  { default: "writes", tools: {}, strength: "any" },
-  null,
-  2,
-);
 
 type ApprovalPolicy = z.output<typeof ApprovalPolicySchema>;
+type ToolRule = ApprovalPolicy["tools"][string];
 
-const DEFAULT: Record<ApprovalPolicy["default"], string> = {
-  none: "Nothing gated by default",
-  writes: "Writes gated by default",
-  all: "Every call gated by default",
+const NEW_POLICY: ApprovalPolicy = ApprovalPolicySchema.parse({
+  default: "writes",
+});
+
+const DEFAULTS: Record<ApprovalPolicy["default"], string> = {
+  none: "Nothing",
+  writes: "Writes",
+  all: "Everything",
 };
 
-function summary(p: ApprovalPolicy): string {
-  const rules = Object.keys(p.tools).length;
-  const base = DEFAULT[p.default];
-  return rules > 0 ? `${base} · ${plural(rules, "tool rule")}` : base;
+const SIMPLE_RULES: Record<"never" | "always" | "writes", string> = {
+  never: "Never asks",
+  always: "Always asks",
+  writes: "Asks for writes",
+};
+
+const ASKS: Record<ApprovalPolicy["default"], string> = {
+  none: "Never asks",
+  writes: "Asks for writes",
+  all: "Asks for everything",
+};
+
+/** "Asks for writes", "Asks for everything with a passkey". */
+function describe(p: ApprovalPolicy): string {
+  const base = ASKS[p.default];
+  if (p.strength !== "strong" || p.default === "none") return base;
+  return `${base} with a passkey`;
 }
 
 const FORMAT: Array<[string, string]> = [
@@ -67,33 +82,149 @@ const FORMAT: Array<[string, string]> = [
   ],
 ];
 
-function PolicyFormat() {
+interface RuleRow {
+  key: number;
+  tool: string;
+  rule: ToolRule;
+}
+
+interface FormState {
+  policy: ApprovalPolicy;
+  rows: RuleRow[];
+}
+
+let nextKey = 0;
+
+function toState(policy: ApprovalPolicy): FormState {
+  return {
+    policy,
+    rows: Object.entries(policy.tools).map(([tool, rule]) => ({
+      key: nextKey++,
+      tool,
+      rule,
+    })),
+  };
+}
+
+function toPolicy({ policy, rows }: FormState): ApprovalPolicy {
+  return {
+    ...policy,
+    tools: Object.fromEntries(
+      rows
+        .filter((r) => r.tool.trim() !== "")
+        .map((r) => [r.tool.trim(), r.rule]),
+    ),
+  };
+}
+
+function ruleValue(rule: ToolRule): string {
+  return typeof rule === "string" ? rule : "custom";
+}
+
+function PolicyRules({
+  rows,
+  onChange,
+}: {
+  rows: RuleRow[];
+  onChange: (rows: RuleRow[]) => void;
+}) {
+  const update = (key: number, patch: Partial<RuleRow>) => {
+    onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  };
   return (
-    <Disclosure id="policy-format">
-      <DisclosureTrigger>Policy format</DisclosureTrigger>
-      <DisclosureContent>
-        <Facts items={FORMAT.map(([k, v]) => ({ label: k, value: v }))} />
-      </DisclosureContent>
-    </Disclosure>
+    <Field
+      label="Tool rules"
+      hint="A rule for one tool, or a pattern like create_*, beats the setting above."
+    >
+      <div className="grid gap-2">
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] items-center gap-2"
+          >
+            <Input
+              aria-label="Tool name"
+              value={row.tool}
+              placeholder="tool_name or pattern_*"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => {
+                update(row.key, { tool: e.target.value });
+              }}
+            />
+            <Select
+              aria-label={`Rule for ${row.tool === "" ? "this tool" : row.tool}`}
+              value={ruleValue(row.rule)}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "never" || v === "always" || v === "writes")
+                  update(row.key, { rule: v });
+              }}
+            >
+              {(["never", "always", "writes"] as const).map((v) => (
+                <option key={v} value={v}>
+                  {SIMPLE_RULES[v]}
+                </option>
+              ))}
+              {typeof row.rule === "string" ? null : (
+                <option value="custom">Custom condition</option>
+              )}
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onChange(rows.filter((r) => r.key !== row.key));
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              onChange([...rows, { key: nextKey++, tool: "", rule: "always" }]);
+            }}
+          >
+            Add rule
+          </Button>
+        </div>
+      </div>
+    </Field>
   );
 }
 
-function Editor({ slug, initial }: { slug: string | null; initial: string }) {
+function Editor({
+  slug,
+  initial,
+}: {
+  slug: string | null;
+  initial: ApprovalPolicy;
+}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [text, setText] = useState(initial);
-  // Follow a new `initial` (the policy was reloaded) while keeping other state.
-  const [seenInitial, setSeenInitial] = useState(initial);
-  if (seenInitial !== initial) {
-    setSeenInitial(initial);
-    setText(initial);
-  }
+  const [state, setState] = useState<FormState>(() => toState(initial));
+  // What the JSON box shows while it is being typed in; null follows the form.
+  const [draft, setDraft] = useState<{ text: string; valid: boolean } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const target = slug ?? name.trim();
+  const policy = toPolicy(state);
+  const methods = policy.methods;
+  const discord = !methods.includes("no-discord");
 
-  async function submit(body: unknown) {
+  function setPolicy(patch: Partial<ApprovalPolicy>) {
+    setDraft(null);
+    setState((s) => ({ ...s, policy: { ...s.policy, ...patch } }));
+  }
+
+  async function submit(body: ApprovalPolicy | null) {
     setError(null);
     setSaving(true);
     try {
@@ -117,20 +248,28 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
       setError("Server slug: lowercase letters, digits and dashes.");
       return;
     }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      setError("Not valid JSON.");
+    if (draft !== null && !draft.valid) {
+      setError("The JSON isn't a valid policy yet. Fix it or close the JSON.");
       return;
     }
-    void submit(parsed);
+    const names = state.rows.map((r) => r.tool.trim()).filter((t) => t !== "");
+    if (new Set(names).size !== names.length) {
+      setError("Each tool can have only one rule.");
+      return;
+    }
+    if (slug !== null && JSON.stringify(policy) === JSON.stringify(initial)) {
+      void navigate("/policies");
+      return;
+    }
+    void submit(policy);
   }
+
+  const jsonText = draft?.text ?? JSON.stringify(policy, null, 2);
 
   return (
     <FormPage
       title={slug ?? "New policy"}
-      description="Calls to a server are gated by its policy."
+      {...(slug === null ? {} : { description: describe(policy) })}
       menuLabel="this policy"
       {...(slug === null
         ? {}
@@ -163,23 +302,94 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
           />
         </Field>
       )}
-      <PolicyFormat />
-      <Field label="Policy JSON">
-        <Textarea
-          value={text}
+      <Field
+        label="Asks for approval on"
+        hint="Applies to tools with no rule of their own."
+      >
+        <Select
+          value={policy.default}
           onChange={(e) => {
-            setText(e.target.value);
+            const v = e.target.value;
+            if (v === "none" || v === "writes" || v === "all")
+              setPolicy({ default: v });
           }}
-          spellCheck={false}
-          rows={Math.min(28, Math.max(8, text.split("\n").length + 1))}
-          aria-describedby="policy-format"
-        />
+        >
+          {(["none", "writes", "all"] as const).map((v) => (
+            <option key={v} value={v}>
+              {DEFAULTS[v]}
+            </option>
+          ))}
+        </Select>
       </Field>
+      <Field label="Approve with">
+        <Select
+          value={policy.strength}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "any" || v === "strong") setPolicy({ strength: v });
+          }}
+        >
+          <option value="any">Any method</option>
+          <option value="strong">A passkey</option>
+        </Select>
+      </Field>
+      {policy.strength === "any" && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="policy-discord"
+            checked={discord}
+            onCheckedChange={(on) => {
+              setPolicy({
+                methods:
+                  on === true
+                    ? methods.filter((m) => m !== "no-discord")
+                    : [...methods, "no-discord"],
+              });
+            }}
+          />
+          <Label htmlFor="policy-discord">Allow approving from Discord</Label>
+        </div>
+      )}
+      <PolicyRules
+        rows={state.rows}
+        onChange={(rows) => {
+          setDraft(null);
+          setState((s) => ({ ...s, rows }));
+        }}
+      />
+      <Disclosure>
+        <DisclosureTrigger>Edit as JSON</DisclosureTrigger>
+        <DisclosureContent>
+          <Field label="Policy JSON">
+            <Textarea
+              value={jsonText}
+              onChange={(e) => {
+                const text = e.target.value;
+                try {
+                  const parsed = ApprovalPolicySchema.safeParse(
+                    JSON.parse(text),
+                  );
+                  if (parsed.success) {
+                    setDraft({ text, valid: true });
+                    setState(toState(parsed.data));
+                    return;
+                  }
+                } catch {
+                  // Not JSON yet: keep the text and flag it on save.
+                }
+                setDraft({ text, valid: false });
+              }}
+              spellCheck={false}
+              rows={Math.min(24, Math.max(8, jsonText.split("\n").length + 1))}
+            />
+          </Field>
+          <Facts items={FORMAT.map(([k, v]) => ({ label: k, value: v }))} />
+        </DisclosureContent>
+      </Disclosure>
       <ActionMessage tone="error">{error}</ActionMessage>
       <FormActions
         submitLabel={slug === null ? "Add policy" : "Save"}
         submitting={saving}
-        submitDisabled={slug !== null && text === initial}
         onSubmit={save}
         onCancel={() => {
           void navigate("/policies");
@@ -189,10 +399,27 @@ function Editor({ slug, initial }: { slug: string | null; initial: string }) {
   );
 }
 
+function listStatus(
+  total: number,
+  shown: number,
+): "empty" | "no-results" | "ready" {
+  if (total === 0) return "empty";
+  return shown === 0 ? "no-results" : "ready";
+}
+
+function Policies404({ slug }: { slug: string }) {
+  return (
+    <Page title={slug}>
+      <EmptyState title={`No policy for ${slug}.`} />
+    </Page>
+  );
+}
+
 export function Policies() {
   const { slug: routeSlug } = useParams();
   const slug = routeSlug ?? "";
   const isNew = useMatch("/policies/new") !== null;
+  const [query, setQuery] = useState("");
   const q = useQuery({
     queryKey: ["policies"],
     queryFn: () => api("/policies", PolicyListSchema),
@@ -212,17 +439,18 @@ export function Policies() {
   const current =
     slug === "" ? undefined : policies.find((p) => p.slug === slug);
 
-  if (isNew) return <Editor slug={null} initial={TEMPLATE} />;
+  if (isNew) return <Editor slug={null} initial={NEW_POLICY} />;
 
   if (slug !== "")
     return current === undefined ? (
-      <Page title={slug}>
-        <EmptyState title={`No policy for ${slug}.`} />
-      </Page>
+      <Policies404 slug={slug} />
     ) : (
-      <Editor slug={slug} initial={JSON.stringify(current.policy, null, 2)} />
+      <Editor slug={slug} initial={current.policy} />
     );
 
+  const term = query.trim().toLowerCase();
+  const shown =
+    term === "" ? policies : policies.filter((p) => p.slug.includes(term));
   return (
     <ListPage
       title="Policies"
@@ -231,16 +459,32 @@ export function Policies() {
           <Link to="/policies/new">New policy</Link>
         </Button>
       }
-      status={policies.length === 0 ? "empty" : "ready"}
+      {...(policies.length > 0
+        ? {
+            search: {
+              value: query,
+              onChange: setQuery,
+              placeholder: "Search policies",
+            },
+          }
+        : {})}
+      status={listStatus(policies.length, shown.length)}
       empty={{ title: "No policies" }}
+      onClearFilters={() => {
+        setQuery("");
+      }}
       linkAs={Link}
       aria-label="Policies"
-      items={policies.map(({ slug: s, policy }) => ({
-        id: s,
-        title: s,
-        description: `${policy.strength === "strong" ? "Passkey · " : ""}${summary(policy)}`,
-        to: `/policies/${encodeURIComponent(s)}`,
-      }))}
+      items={shown.map(({ slug: s, policy }) => {
+        const rules = Object.keys(policy.tools).length;
+        return {
+          id: s,
+          title: s,
+          description: describe(policy),
+          ...(rules > 0 ? { meta: [plural(rules, "tool rule")] } : {}),
+          to: `/policies/${encodeURIComponent(s)}`,
+        };
+      })}
     />
   );
 }

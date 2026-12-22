@@ -121,7 +121,9 @@ function descriptionProps(
 ): { description?: string } {
   if (strong) return { description: "Every tool asks, with your passkey." };
   if (toolsStatus === "ok")
-    return { description: `${effectivePins} always ask` };
+    return {
+      description: `${plural(effectivePins, "tool")} always ${effectivePins === 1 ? "asks" : "ask"}. Turn on a switch to make a tool wait for you.`,
+    };
   return {};
 }
 

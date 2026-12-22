@@ -1,5 +1,11 @@
 import {
   ActionMessage,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   EmptyState,
   Field,
   FormActions,
@@ -8,7 +14,6 @@ import {
   ResourceList,
   SettingsPage,
   SettingsSection,
-  Stack,
   StatusLine,
 } from "@shcallaway/gui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +30,28 @@ const MODE: Record<PasskeyList["mode"], string> = {
   off: "Off",
 };
 
+const BROWSERS: Array<[RegExp, string]> = [
+  [/Edg\//, "Edge"],
+  [/Firefox\//, "Firefox"],
+  [/Chrome\//, "Chrome"],
+  [/Safari\//, "Safari"],
+];
+const SYSTEMS: Array<[RegExp, string]> = [
+  [/iPhone|iPad/, "iOS"],
+  [/Android/, "Android"],
+  [/Mac OS X/, "Mac"],
+  [/Windows/, "Windows"],
+  [/Linux/, "Linux"],
+];
+
+/** A name that tells passkeys apart when the person doesn't type one: "Chrome on Mac". */
+function deviceName(): string {
+  const ua = navigator.userAgent;
+  const browser = BROWSERS.find(([re]) => re.test(ua))?.[1] ?? "Browser";
+  const os = SYSTEMS.find(([re]) => re.test(ua))?.[1];
+  return os === undefined ? browser : `${browser} on ${os}`;
+}
+
 export function Passkeys() {
   const queryClient = useQueryClient();
   const q = useQuery({
@@ -33,6 +60,7 @@ export function Passkeys() {
   });
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = () =>
@@ -42,8 +70,9 @@ export function Passkeys() {
     setAdding(true);
     setError(null);
     try {
-      await registerPasskey(name.trim() || "Passkey");
+      await registerPasskey(name.trim() || deviceName());
       setName("");
+      setDialogOpen(false);
     } catch (err) {
       // A dismissed passkey prompt is not an error.
       if (!isUserCancel(err)) setError(errorMessage(err));
@@ -83,13 +112,28 @@ export function Passkeys() {
     data.passkeys.length > 0 && !data.passkeys.some((p) => usableHere(p.rp_id));
 
   return (
-    <SettingsPage title="Passkeys" description={MODE[data.mode]}>
+    <SettingsPage
+      title="Passkeys"
+      description={MODE[data.mode]}
+      action={
+        <Button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setDialogOpen(true);
+          }}
+        >
+          Add passkey
+        </Button>
+      }
+    >
       {unusable && (
         <StatusLine status="attention">
           None of your passkeys works on this site yet. Strong approvals and
           passkey or policy changes here need a passkey bound to {data.rp_id}.
         </StatusLine>
       )}
+      <ActionMessage tone="error">{dialogOpen ? null : error}</ActionMessage>
       <SettingsSection title="Your passkeys">
         {data.passkeys.length === 0 ? (
           <EmptyState title="No passkeys" />
@@ -126,32 +170,43 @@ export function Passkeys() {
           />
         )}
       </SettingsSection>
-      <SettingsSection
-        title="Add a passkey"
-        description="You'll confirm on this device."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void add();
-          }}
-        >
-          <Stack>
-            <Field label="New passkey name">
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a passkey</DialogTitle>
+            <DialogDescription>
+              You'll confirm on this device.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            id="add-passkey"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void add();
+            }}
+          >
+            <Field label="Name" optional>
               <Input
                 value={name}
                 maxLength={80}
-                placeholder="iPhone"
+                placeholder={deviceName()}
                 onChange={(e) => {
                   setName(e.target.value);
                 }}
               />
             </Field>
-            <FormActions submitLabel="Add passkey" submitting={adding} />
-          </Stack>
-        </form>
-        <ActionMessage tone="error">{error}</ActionMessage>
-      </SettingsSection>
+          </form>
+          <ActionMessage tone="error">{error}</ActionMessage>
+          <FormActions
+            form="add-passkey"
+            submitLabel="Add passkey"
+            submitting={adding}
+            onCancel={() => {
+              setDialogOpen(false);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </SettingsPage>
   );
 }
