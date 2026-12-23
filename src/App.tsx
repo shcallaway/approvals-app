@@ -22,6 +22,7 @@ import {
 import { usePending } from "./lib/pending";
 import { BatchDetail } from "./pages/BatchDetail";
 import { Inbox } from "./pages/Inbox";
+import { Mode } from "./pages/Mode";
 import { Notifications } from "./pages/Notifications";
 import { Passkeys } from "./pages/Passkeys";
 import { RequestDetail } from "./pages/RequestDetail";
@@ -46,6 +47,7 @@ function childCrumb(pathname: string, sectionTo: string): string | null {
   if (pathname.startsWith("/r/")) return "Request";
   if (pathname.startsWith("/b/")) return "Batch";
   if (pathname === "/servers/new") return "Add server rule";
+  if (pathname === "/mode") return "Approval mode";
   if (pathname !== sectionTo && pathname !== "/")
     return decodeURIComponent(pathname.split("/").pop() ?? "");
   return null;
@@ -133,6 +135,7 @@ export function App() {
         <Route path="/servers" element={<Servers />} />
         <Route path="/servers/new" element={<NewServerRule />} />
         <Route path="/servers/:slug" element={<ServerDetail />} />
+        <Route path="/mode" element={<Mode />} />
         <Route path="/passkeys" element={<Passkeys />} />
         <Route path="/notifications" element={<Notifications />} />
         {/* Old routes, from before Policies, Always ask me and Approval mode became Servers. */}
@@ -147,11 +150,7 @@ export function App() {
         />
         <Route path="/policies/:slug" element={<ServerRedirect />} />
         <Route path="/always-ask/:slug" element={<ServerRedirect />} />
-        <Route
-          path="/auto-approve"
-          element={<Navigate to="/#mode" replace />}
-        />
-        <Route path="/mode" element={<Navigate to="/#mode" replace />} />
+        <Route path="/auto-approve" element={<Navigate to="/mode" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
