@@ -5,8 +5,10 @@ import {
   FormActions,
   isUserCancel,
   LoadingState,
+  PageDescription,
   Select,
   SettingsSection,
+  Stack,
   TextLink,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -127,9 +129,7 @@ function ServerScope({
       </Field>
       {listed &&
         (servers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No servers are available to select.
-          </p>
+          <PageDescription>No servers are available to select.</PageDescription>
         ) : (
           <ServerPicker
             key={kind}
@@ -269,10 +269,10 @@ function ModePicker({
           </Field>
         )}
         {mode === "ai" && !state.ai_live && (
-          <p className="text-sm text-muted-foreground">
+          <PageDescription>
             The AI reviewer is in trial: it reviews every call, and all of them
             still ask you.
-          </p>
+          </PageDescription>
         )}
       </>
 
@@ -295,12 +295,10 @@ function ModePicker({
 
           {noPasskey && <PasskeyNotice />}
 
-          <div className="flex flex-col gap-3">
+          <Stack gap="sm">
             <ActionMessage tone="error">{error}</ActionMessage>
             {needsServers && servers.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                Pick at least one server.
-              </p>
+              <PageDescription>Pick at least one server.</PageDescription>
             )}
             <FormActions
               submitLabel={`${window === null ? "Start" : `Switch to ${MODE_TITLES[mode]}`} (Face ID)`}
@@ -308,7 +306,7 @@ function ModePicker({
               submitDisabled={turningOff || needsServers || noPasskey}
               onSubmit={() => void turnOn()}
             />
-          </div>
+          </Stack>
         </>
       )}
     </>
