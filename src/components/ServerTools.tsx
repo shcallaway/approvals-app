@@ -227,8 +227,9 @@ export function ServerTools({ slug }: { slug: string }) {
         description={
           <>
             This pin covers {plural(covered.length, "tool")}. Removing it stops
-            asking about all of them: {covered.map((t) => t.title ?? t.name).join(", ")}.
-            You'll confirm with Face ID.
+            asking about all of them:{" "}
+            {covered.map((t) => t.title ?? t.name).join(", ")}. You'll confirm
+            with Face ID.
           </>
         }
         confirmLabel={`Remove (${plural(covered.length, "tool")})`}
