@@ -12,6 +12,7 @@ import {
   Inline,
   Input,
   isUserCancel,
+  OverflowMenu,
   Select,
   Stack,
   Textarea,
@@ -139,34 +140,43 @@ function PolicyRules({
                 update(row.key, { tool: e.target.value });
               }}
             />
-            <Inline>
-              <Select
-                aria-label={`Rule for ${row.tool === "" ? "this tool" : row.tool}`}
-                value={ruleValue(row.rule)}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === "never" || v === "always" || v === "writes")
-                    update(row.key, { rule: v });
-                }}
-              >
-                {(["never", "always", "writes"] as const).map((v) => (
-                  <option key={v} value={v}>
-                    {SIMPLE_RULES[v]}
-                  </option>
-                ))}
-                {typeof row.rule === "string" ? null : (
-                  <option value="custom">Custom condition</option>
-                )}
-              </Select>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  onChange(rows.filter((r) => r.key !== row.key));
-                }}
-              >
-                Remove
-              </Button>
+            <Inline align="center">
+              <Stack>
+                <Select
+                  aria-label={`Rule for ${row.tool === "" ? "this tool" : row.tool}`}
+                  value={ruleValue(row.rule)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "never" || v === "always" || v === "writes")
+                      update(row.key, { rule: v });
+                  }}
+                >
+                  {(["never", "always", "writes"] as const).map((v) => (
+                    <option key={v} value={v}>
+                      {SIMPLE_RULES[v]}
+                    </option>
+                  ))}
+                  {typeof row.rule === "string" ? null : (
+                    <option value="custom">Custom condition</option>
+                  )}
+                </Select>
+              </Stack>
+              <OverflowMenu
+                label={row.tool === "" ? "this rule" : row.tool}
+                items={[
+                  {
+                    label: "Remove rule",
+                    onSelect: () => {
+                      onChange(rows.filter((r) => r.key !== row.key));
+                    },
+                    confirm: {
+                      title: "Remove this rule?",
+                      description: "It takes effect when you save the policy.",
+                      confirmLabel: "Remove",
+                    },
+                  },
+                ]}
+              />
             </Inline>
           </ControlGroup>
         ))}

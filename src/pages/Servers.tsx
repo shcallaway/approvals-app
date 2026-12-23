@@ -124,7 +124,6 @@ export function ServerDetail() {
   return (
     <SettingsPage
       title={slug}
-      description={serverSummary(entry)}
       {...(policy === undefined
         ? {}
         : {

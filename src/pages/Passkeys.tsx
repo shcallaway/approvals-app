@@ -52,6 +52,21 @@ function deviceName(): string {
   return os === undefined ? browser : `${browser} on ${os}`;
 }
 
+/** Passkeys that share a name get "(1)", "(2)", oldest first, so they can be told apart. */
+function labelled(passkeys: Passkey[]): Array<[Passkey, string]> {
+  const sameName = (p: Passkey) =>
+    passkeys
+      .filter((o) => o.name === p.name)
+      .toSorted((a, b) => a.created_at.localeCompare(b.created_at));
+  return passkeys.map((p) => {
+    const group = sameName(p);
+    return [
+      p,
+      group.length < 2 ? p.name : `${p.name} (${group.indexOf(p) + 1})`,
+    ];
+  });
+}
+
 export function Passkeys() {
   const queryClient = useQueryClient();
   const q = useQuery({
@@ -140,9 +155,9 @@ export function Passkeys() {
         ) : (
           <ResourceList
             aria-label="Your passkeys"
-            items={data.passkeys.map((p) => ({
+            items={labelled(data.passkeys).map(([p, title]) => ({
               id: p.id,
-              title: p.name,
+              title,
               ...(usableHere(p.rp_id)
                 ? {}
                 : { description: `Bound to ${p.rp_id}` }),
@@ -157,7 +172,7 @@ export function Passkeys() {
                   label: "Remove",
                   onSelect: () => void remove(p),
                   confirm: {
-                    title: `Remove "${p.name}"?`,
+                    title: `Remove "${title}"?`,
                     description:
                       data.passkeys.length === 1
                         ? "It's your only passkey: strong approvals stop working until you add another."

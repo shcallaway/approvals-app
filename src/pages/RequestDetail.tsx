@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router-dom";
 
 import { ArgsPreview } from "@/components/ArgsPreview";
+import { Details } from "@/components/Details";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
 
 import {
@@ -23,7 +24,7 @@ import {
   DecisionResultSchema,
 } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { requestStatus, splitOperation } from "../lib/format";
+import { requesterName, requestStatus, splitOperation } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
@@ -33,10 +34,7 @@ function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
     pending && r.judge_reason !== null && r.judge_reason !== ""
       ? { label: "AI review", value: r.judge_reason }
       : null,
-    { label: "Requested by", value: r.requested_by },
-    r.client === null || r.client === ""
-      ? null
-      : { label: "Client", value: r.client, code: true },
+    { label: "Requested by", value: requesterName(r.requested_by) },
     { label: "Requested", value: <Timestamp value={r.created_at} /> },
     pending
       ? { label: "Expires", value: <Timestamp value={r.expires_at} /> }
@@ -48,14 +46,25 @@ function requestFacts(r: ApprovalRequest, server: string, pending: boolean) {
     r.decided_at === null
       ? null
       : { label: "Decided", value: <Timestamp value={r.decided_at} /> },
-    r.decision_via === null || r.decision_via === ""
-      ? null
-      : { label: "Decided via", value: r.decision_via, code: true },
     r.read_only !== null
       ? { label: "Read only", value: r.read_only ? "Yes" : "No" }
       : null,
-    { label: "Args hash", value: r.args_hash, code: true },
   ].filter((item) => item !== null);
+}
+
+function requestInternals(r: ApprovalRequest) {
+  return [
+    r.requested_by === requesterName(r.requested_by)
+      ? null
+      : { label: "Requester id", value: r.requested_by, code: true },
+    r.client === null || r.client === ""
+      ? null
+      : { label: "Client", value: r.client, code: true },
+    r.decision_via === null || r.decision_via === ""
+      ? null
+      : { label: "Decided via", value: r.decision_via, code: true },
+    { label: "Args hash", value: r.args_hash, code: true },
+  ];
 }
 
 export function RequestDetail() {
@@ -135,6 +144,7 @@ export function RequestDetail() {
   return (
     <DetailPage title={op} state={requestStatus(r.status)} facts={facts}>
       <ArgsPreview value={r.args_preview} />
+      <Details items={requestInternals(r)} />
       {pending && canWeb && (
         <Stack gap="sm">
           {gate.blocked && (

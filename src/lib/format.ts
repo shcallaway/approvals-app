@@ -34,6 +34,12 @@ export function splitOperation(op: string): [string, string] {
   return i < 0 ? ["", op] : [op.slice(0, i), op.slice(i + 1)];
 }
 
+/** "Hermes (mcpgw_c1d7ae)" -> "Hermes": the id in brackets is an internal detail. */
+export function requesterName(requestedBy: string): string {
+  const name = requestedBy.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  return name === "" ? requestedBy : name;
+}
+
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }

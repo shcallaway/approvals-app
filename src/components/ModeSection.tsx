@@ -7,13 +7,12 @@ import {
   LoadingState,
   PageDescription,
   Select,
-  SettingsSection,
   Stack,
   TextLink,
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { useTurnOff } from "@/components/AutoApprove";
 import { PasskeyNotice } from "@/components/PasskeyNotice";
@@ -54,27 +53,15 @@ export function ModeSection({
   live: ReturnType<typeof useLiveMode>;
 }) {
   const { query } = live;
-  const { hash } = useLocation();
-  const loaded = query.data !== undefined;
-  // Old /auto-approve links land here as /#mode.
-  useEffect(() => {
-    if (hash === "#mode" && loaded)
-      document.getElementById("mode")?.scrollIntoView();
-  }, [hash, loaded]);
   return (
-    <SettingsSection
-      id="mode"
-      title="Approval mode"
-      description={
-        <>
-          Always asks you: Face ID actions and tools set to always ask on a{" "}
-          <TextLink asChild>
-            <Link to="/servers">server</Link>
-          </TextLink>
-          .
-        </>
-      }
-    >
+    <Stack>
+      <PageDescription>
+        Always asks you: Face ID actions and tools set to always ask on a{" "}
+        <TextLink asChild>
+          <Link to="/servers">server</Link>
+        </TextLink>
+        .
+      </PageDescription>
       {query.isPending && <LoadingState />}
       {query.isError && (
         <ActionMessage tone="error">
@@ -84,7 +71,7 @@ export function ModeSection({
       {query.data !== undefined && (
         <ModePicker state={query.data} window={live.window} />
       )}
-    </SettingsSection>
+    </Stack>
   );
 }
 

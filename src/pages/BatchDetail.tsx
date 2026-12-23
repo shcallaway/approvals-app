@@ -26,12 +26,13 @@ import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ArgsPreview } from "@/components/ArgsPreview";
+import { Details } from "@/components/Details";
 import { usePasskeyGate } from "@/components/PasskeyNotice";
 import { RequestState } from "@/components/RequestState";
 
 import { ApprovalBatchSchema, DecisionResultSchema } from "../gen/schemas.gen";
 import { ApiError, api, errorMessage } from "../lib/api";
-import { plural, requestStatus } from "../lib/format";
+import { plural, requesterName, requestStatus } from "../lib/format";
 import { assertFor } from "../lib/passkey";
 
 const selectable = (b: ApprovalBatch, i: ApprovalBatchItem) =>
@@ -90,12 +91,11 @@ function BatchItem({
       <Facts
         items={[
           showJudge ? { label: "AI review", value: judge.reason } : null,
-          {
-            label: "Rule",
-            value: item.gated ? item.rule_label : "Runs with the batch",
-          },
-          { label: "Args hash", value: item.args_hash, code: true },
+          item.gated ? { label: "Rule", value: item.rule_label } : null,
         ].filter((fact) => fact !== null)}
+      />
+      <Details
+        items={[{ label: "Args hash", value: item.args_hash, code: true }]}
       />
     </Stack>
   );
@@ -199,10 +199,7 @@ export function BatchDetail() {
   const busy = approve.busy || deny.busy;
   const error = approve.error ?? deny.error;
   const facts = [
-    { label: "Requested by", value: batch.requested_by },
-    batch.client === null || batch.client === ""
-      ? null
-      : { label: "Client", value: batch.client, code: true },
+    { label: "Requested by", value: requesterName(batch.requested_by) },
     { label: "Requested", value: <Timestamp value={batch.created_at} /> },
     pending
       ? { label: "Expires", value: <Timestamp value={batch.expires_at} /> }
@@ -210,10 +207,18 @@ export function BatchDetail() {
     batch.decided_at === null
       ? null
       : { label: "Decided", value: <Timestamp value={batch.decided_at} /> },
+  ].filter((item) => item !== null);
+  const internals = [
+    batch.requested_by === requesterName(batch.requested_by)
+      ? null
+      : { label: "Requester id", value: batch.requested_by, code: true },
+    batch.client === null || batch.client === ""
+      ? null
+      : { label: "Client", value: batch.client, code: true },
     batch.decision_via === null || batch.decision_via === ""
       ? null
       : { label: "Decided via", value: batch.decision_via, code: true },
-  ].filter((item) => item !== null);
+  ];
 
   return (
     <DetailPage
@@ -251,6 +256,7 @@ export function BatchDetail() {
           ))}
         </Stack>
       </Stack>
+      <Details items={internals} />
       {pending && canWeb && (
         <Stack gap="sm">
           {gate.blocked && (

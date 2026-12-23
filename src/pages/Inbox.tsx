@@ -26,10 +26,9 @@ import {
 } from "@shcallaway/gui";
 import { useQueryClient } from "@tanstack/react-query";
 import { InboxIcon } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useTurnOff } from "../components/AutoApprove";
-import { ModeSection } from "../components/ModeSection";
 import { BulkDecisionResultSchema } from "../gen/schemas.gen";
 import { api } from "../lib/api";
 import {
@@ -42,6 +41,7 @@ import {
 } from "../lib/autoApprove";
 import {
   plural,
+  requesterName,
   type RequestStatus,
   requestStatus,
   splitOperation,
@@ -117,10 +117,7 @@ function QueueStatus({
   }
   if (window === null) {
     return (
-      <StatusLine
-        status="off"
-        actions={[{ label: "Change", href: "/auto-approve" }]}
-      >
+      <StatusLine status="off" actions={[{ label: "Change", href: "/mode" }]}>
         {MODE_TITLES[mode]}: every gated call waits for you.
       </StatusLine>
     );
@@ -200,7 +197,7 @@ function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
         kind: "batch" as const,
         title: row.title,
         source: plural(row.items.length, "item"),
-        requestedBy: row.requested_by,
+        requestedBy: requesterName(row.requested_by),
         status: row.status,
         at: row.created_at,
       })),
@@ -211,7 +208,7 @@ function RanOnTheirOwn({ live }: { live: ReturnType<typeof useLiveMode> }) {
         kind: "request" as const,
         title: splitOperation(row.operation)[1],
         source: row.slug,
-        requestedBy: row.requested_by,
+        requestedBy: requesterName(row.requested_by),
         status: "done" as const,
         at: row.created_at,
       })),
@@ -240,7 +237,7 @@ function historyItems(items: Item[]) {
       kind: item.kind,
       title: titleOf(item),
       source: sourceOf(item),
-      requestedBy: item.requested_by,
+      requestedBy: requesterName(item.requested_by),
       status: item.status,
       at: item.decided_at ?? item.created_at,
     }),
@@ -318,13 +315,8 @@ export function Inbox() {
     },
   };
 
-  // The mode controls sit at the end of the queue; from History, go back to it first.
-  function changeMode() {
-    if (view === "recent") setParams({}, { replace: true });
-    setTimeout(() => {
-      document.getElementById("mode")?.scrollIntoView({ behavior: "smooth" });
-    }, 50);
-  }
+  const navigate = useNavigate();
+  const changeMode = () => void navigate("/mode");
 
   const queueStatus = (
     <QueueStatus
@@ -391,7 +383,7 @@ export function Inbox() {
           ),
           meta: (
             <>
-              {sourceOf(item)} · {item.requested_by} · expires{" "}
+              {sourceOf(item)} · {requesterName(item.requested_by)} · expires{" "}
               <Timestamp value={item.expires_at} />
             </>
           ),
@@ -422,7 +414,6 @@ export function Inbox() {
         maxSelection={BULK_CAP}
       />
       <RanOnTheirOwn live={live} />
-      <ModeSection live={live} />
     </Page>
   );
 }
