@@ -1,0 +1,9 @@
+{
+  "exceptions": [
+    {
+      "rule": "config-present",
+      "path": "*",
+      "reason": "No railway.json/railway.toml in the repo: the service's settings live in the Railway dashboard. Adding config-as-code would override them, so it is left as a deviation."
+    }
+  ]
+}
