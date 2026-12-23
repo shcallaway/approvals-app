@@ -9,6 +9,7 @@ import {
   Input,
   isUserCancel,
   LoadingState,
+  PageDescription,
   ResourceList,
   type ResourceListItem,
 } from "@shcallaway/gui";
@@ -186,9 +187,7 @@ export function ServerTools({ slug }: { slug: string }) {
   return (
     <>
       {strong ? (
-        <p className="text-sm text-muted-foreground">
-          Every tool asks, with your passkey.
-        </p>
+        <PageDescription>Every tool asks, with your passkey.</PageDescription>
       ) : (
         <Input
           type="search"
@@ -228,14 +227,9 @@ export function ServerTools({ slug }: { slug: string }) {
         description={
           <>
             This pin covers {plural(covered.length, "tool")}. Removing it stops
-            asking about all of them. You'll confirm with Face ID.
-            <ul className="mt-2 max-h-40 list-none overflow-y-auto">
-              {covered.map((t) => (
-                <li key={t.name} className="truncate">
-                  {t.title ?? t.name}
-                </li>
-              ))}
-            </ul>
+            asking about all of them:{" "}
+            {covered.map((t) => t.title ?? t.name).join(", ")}. You'll confirm
+            with Face ID.
           </>
         }
         confirmLabel={`Remove (${plural(covered.length, "tool")})`}

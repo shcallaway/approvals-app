@@ -2,15 +2,18 @@ import {
   ActionMessage,
   Button,
   Checkbox,
+  ControlGroup,
   Disclosure,
   DisclosureContent,
   DisclosureTrigger,
   Facts,
   Field,
   FormActions,
+  Inline,
   Input,
   isUserCancel,
   Select,
+  Stack,
   Textarea,
 } from "@shcallaway/gui";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
@@ -123,12 +126,9 @@ function PolicyRules({
       label="Tool rules"
       hint="A rule for one tool, or a pattern like create_*, beats the setting above."
     >
-      <div className="grid gap-2">
+      <Stack gap="sm">
         {rows.map((row) => (
-          <div
-            key={row.key}
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] items-center gap-2"
-          >
+          <ControlGroup key={row.key}>
             <Input
               aria-label="Tool name"
               value={row.tool}
@@ -139,36 +139,38 @@ function PolicyRules({
                 update(row.key, { tool: e.target.value });
               }}
             />
-            <Select
-              aria-label={`Rule for ${row.tool === "" ? "this tool" : row.tool}`}
-              value={ruleValue(row.rule)}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v === "never" || v === "always" || v === "writes")
-                  update(row.key, { rule: v });
-              }}
-            >
-              {(["never", "always", "writes"] as const).map((v) => (
-                <option key={v} value={v}>
-                  {SIMPLE_RULES[v]}
-                </option>
-              ))}
-              {typeof row.rule === "string" ? null : (
-                <option value="custom">Custom condition</option>
-              )}
-            </Select>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                onChange(rows.filter((r) => r.key !== row.key));
-              }}
-            >
-              Remove
-            </Button>
-          </div>
+            <Inline>
+              <Select
+                aria-label={`Rule for ${row.tool === "" ? "this tool" : row.tool}`}
+                value={ruleValue(row.rule)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "never" || v === "always" || v === "writes")
+                    update(row.key, { rule: v });
+                }}
+              >
+                {(["never", "always", "writes"] as const).map((v) => (
+                  <option key={v} value={v}>
+                    {SIMPLE_RULES[v]}
+                  </option>
+                ))}
+                {typeof row.rule === "string" ? null : (
+                  <option value="custom">Custom condition</option>
+                )}
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  onChange(rows.filter((r) => r.key !== row.key));
+                }}
+              >
+                Remove
+              </Button>
+            </Inline>
+          </ControlGroup>
         ))}
-        <div>
+        <Inline>
           <Button
             type="button"
             variant="outline"
@@ -178,8 +180,8 @@ function PolicyRules({
           >
             Add rule
           </Button>
-        </div>
-      </div>
+        </Inline>
+      </Stack>
     </Field>
   );
 }
