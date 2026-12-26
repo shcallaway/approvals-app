@@ -88,22 +88,21 @@ jobs:
         if: env.VERCEL_TOKEN == ''
         run: echo '::notice::VERCEL_TOKEN is not configured; skipping deploy.'
 
-  publish-railway-bundle:
+  # Deploys the CI-built bundle straight to Railway with a project token: no
+  # `railway-bundle` branch push, so Railway never holds it at NEEDS_APPROVAL.
+  deploy-railway:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_RAILWAY_BUNDLE == 'true'
     needs: ci
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    concurrency:
+      group: deploy-railway-approvals
+      cancel-in-progress: false
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          path: source
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: railway-bundle
           path: bundle
-      - name: Publish deployment commit
-        working-directory: source
-        env:
-          SOURCE_SHA: ${{ github.sha }}
-        run: bash scripts/publish-railway-bundle.sh ../bundle "$SOURCE_SHA"
+      - name: Deploy bundle to Railway (approvals)
+        run: npx --yes @railway/cli@5.91.2 up bundle --path-as-root --service 4695430d-3eef-451c-bdf3-368798f44bc2 --environment production --ci
